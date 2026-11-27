@@ -12,7 +12,14 @@ const ISSUE_URL = /https?:\/\/\S+\/(issues|pull)\/\d+/;
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
   .split("\0")
-  .filter((file) => file && !file.startsWith("package-lock") && SCANNED_EXTENSIONS.test(file));
+  .filter(
+    (file) =>
+      file &&
+      // The gate's own source spells the marker tokens it matches by necessity; it is not debt.
+      file !== "scripts/check-todo.mjs" &&
+      !file.startsWith("package-lock") &&
+      SCANNED_EXTENSIONS.test(file),
+  );
 
 const offenders = [];
 for (const file of tracked) {
