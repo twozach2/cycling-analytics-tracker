@@ -20,8 +20,12 @@ function validateName(name: string) {
 }
 
 function isStringRecord(value: unknown): value is SecretRecord {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
-    && Object.values(value as Record<string, unknown>).every((entry) => typeof entry === "string");
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).every((entry) => typeof entry === "string")
+  );
 }
 
 export class SafeStorageSecretStore implements SecretStore {
@@ -38,12 +42,15 @@ export class SafeStorageSecretStore implements SecretStore {
 
   private runExclusive<T>(operation: () => Promise<T>) {
     const result = this.operations.then(operation);
-    this.operations = result.then(() => undefined, () => undefined);
+    this.operations = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   }
 
   private async requireEncryption() {
-    if (!await this.storage.isAsyncEncryptionAvailable()) {
+    if (!(await this.storage.isAsyncEncryptionAvailable())) {
       throw new Error("Operating-system credential encryption is not available.");
     }
   }
@@ -74,9 +81,11 @@ export class SafeStorageSecretStore implements SecretStore {
     }
 
     await this.requireEncryption();
-    const encryptedEntries = await Promise.all(Object.entries(secrets).map(async ([name, value]) => (
-      [name, (await this.storage.encryptStringAsync(value)).toString("base64")] as const
-    )));
+    const encryptedEntries = await Promise.all(
+      Object.entries(secrets).map(
+        async ([name, value]) => [name, (await this.storage.encryptStringAsync(value)).toString("base64")] as const,
+      ),
+    );
     const envelope: EncryptedEnvelope = {
       format: "electron-safe-storage-v1",
       values: Object.fromEntries(encryptedEntries),
@@ -104,11 +113,13 @@ export class SafeStorageSecretStore implements SecretStore {
 
     await this.requireEncryption();
     let shouldReEncrypt = false;
-    const decryptedEntries = await Promise.all(Object.entries(stored.values).map(async ([name, encoded]) => {
-      const decrypted = await this.storage.decryptStringAsync(Buffer.from(encoded, "base64"));
-      shouldReEncrypt ||= decrypted.shouldReEncrypt;
-      return [name, decrypted.result] as const;
-    }));
+    const decryptedEntries = await Promise.all(
+      Object.entries(stored.values).map(async ([name, encoded]) => {
+        const decrypted = await this.storage.decryptStringAsync(Buffer.from(encoded, "base64"));
+        shouldReEncrypt ||= decrypted.shouldReEncrypt;
+        return [name, decrypted.result] as const;
+      }),
+    );
     const secrets = Object.fromEntries(decryptedEntries) as SecretRecord;
     if (shouldReEncrypt) await this.writeEncrypted(secrets);
     return secrets;

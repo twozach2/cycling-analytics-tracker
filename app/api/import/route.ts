@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "../../../db";
+import { getDb } from "../../../server/platform/db";
 import { riders, sourceFiles } from "../../../db/schema";
 import { currentRider } from "../../../lib/current-rider";
 import { getFileStore } from "../../../server/platform/file-store";
+import { recordUsage } from "../../../server/platform/usage";
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const allowedExtensions = new Set(["fit", "tcx", "gpx"]);
@@ -38,21 +39,25 @@ export async function POST(request: Request) {
   const db = getDb();
   await db.insert(riders).values({ id: rider.id, displayName: rider.name }).onConflictDoNothing();
   const id = crypto.randomUUID();
-  await db.insert(sourceFiles).values({
-    id,
-    riderId: rider.id,
-    filename: file.name,
-    fileType: extension as "fit" | "tcx" | "gpx",
-    sha256,
-    r2Key,
-    byteSize: file.size,
-    importStatus: "parsed",
-  }).onConflictDoNothing();
+  await db
+    .insert(sourceFiles)
+    .values({
+      id,
+      riderId: rider.id,
+      filename: file.name,
+      fileType: extension as "fit" | "tcx" | "gpx",
+      sha256,
+      r2Key,
+      byteSize: file.size,
+      importStatus: "parsed",
+    })
+    .onConflictDoNothing();
 
   const [stored] = await db
     .select({ id: sourceFiles.id, filename: sourceFiles.filename, sha256: sourceFiles.sha256 })
     .from(sourceFiles)
     .where(and(eq(sourceFiles.riderId, rider.id), eq(sourceFiles.sha256, sha256)))
     .limit(1);
+  await recordUsage("ride_imported");
   return Response.json({ sourceFile: stored, duplicate: stored?.id !== id }, { status: 201 });
 }

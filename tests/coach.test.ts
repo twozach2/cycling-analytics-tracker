@@ -47,8 +47,26 @@ test("illness and substantial pain withhold training instead of fabricating a wo
     checkInRecorded: true,
     referenceDate: "2026-08-10T12:00:00Z",
   } as const;
-  const illness = buildCoachReport({ ...base, subjective: { bodyCondition: "illness", illnessSeverity: 5, sleepQuality: 4, legFreshness: "normal", motivation: 4 } });
-  const pain = buildCoachReport({ ...base, subjective: { bodyCondition: "pain_concern", painSeverity: 6, sleepQuality: 4, legFreshness: "normal", motivation: 4 } });
+  const illness = buildCoachReport({
+    ...base,
+    subjective: {
+      bodyCondition: "illness",
+      illnessSeverity: 5,
+      sleepQuality: 4,
+      legFreshness: "normal",
+      motivation: 4,
+    },
+  });
+  const pain = buildCoachReport({
+    ...base,
+    subjective: {
+      bodyCondition: "pain_concern",
+      painSeverity: 6,
+      sleepQuality: 4,
+      legFreshness: "normal",
+      motivation: 4,
+    },
+  });
   assert.equal(illness.recommendationWithheld, true);
   assert.equal(pain.recommendationWithheld, true);
   assert.match(illness.primary, /withheld/i);
@@ -69,10 +87,12 @@ test("hard advice is capped when the check-in or recent evidence is incomplete",
 });
 
 test("coach exposes every recommendation input and creates an adaptive seven-day plan", () => {
-  const rides = Array.from({ length: 6 }, (_, index) => ride({
-    id: String(index),
-    date: new Date(Date.UTC(2026, 6, 20 + index * 3, 12)).toISOString(),
-  }));
+  const rides = Array.from({ length: 6 }, (_, index) =>
+    ride({
+      id: String(index),
+      date: new Date(Date.UTC(2026, 6, 20 + index * 3, 12)).toISOString(),
+    }),
+  );
   const report = buildCoachReport({
     rides,
     readinessScore: 84,
@@ -98,16 +118,18 @@ test("endurance trend excludes rides outside the comparable intensity band", () 
 });
 test("an objectively hard ride completed today closes the plan even when labeled Free ride", () => {
   const report = buildCoachReport({
-    rides: [ride({
-      id: "today-group-ride",
-      name: "Pacer group ride",
-      date: "2026-08-10T19:59:47Z",
-      trainingType: "Free ride",
-      context: "group_ride",
-      movingTimeSeconds: 3723,
-      trainingLoad: 81,
-      intensityFactor: 0.885,
-    })],
+    rides: [
+      ride({
+        id: "today-group-ride",
+        name: "Pacer group ride",
+        date: "2026-08-10T19:59:47Z",
+        trainingType: "Free ride",
+        context: "group_ride",
+        movingTimeSeconds: 3723,
+        trainingLoad: 81,
+        intensityFactor: 0.885,
+      }),
+    ],
     readinessScore: 54,
     subjective: { bodyCondition: "normal", sleepQuality: 5, legFreshness: "fresh", motivation: 5 },
     checkInRecorded: true,
@@ -123,13 +145,22 @@ test("an objectively hard ride completed today closes the plan even when labeled
 });
 
 test("celebrates quality work without grading the rider against a plan", () => {
-  const history = Array.from({ length: 5 }, (_, index) => ride({
-    id: `history-${index}`,
-    date: new Date(Date.UTC(2026, 6, 15 + index * 5, 12)).toISOString(),
-  }));
+  const history = Array.from({ length: 5 }, (_, index) =>
+    ride({
+      id: `history-${index}`,
+      date: new Date(Date.UTC(2026, 6, 15 + index * 5, 12)).toISOString(),
+    }),
+  );
   const report = buildCoachReport({
     rides: [
-      ride({ id: "today-tempo", name: "Tempo ride", date: "2026-08-10T18:00:00Z", trainingType: "Tempo", trainingLoad: 70, intensityFactor: 0.84 }),
+      ride({
+        id: "today-tempo",
+        name: "Tempo ride",
+        date: "2026-08-10T18:00:00Z",
+        trainingType: "Tempo",
+        trainingLoad: 70,
+        intensityFactor: 0.84,
+      }),
       ...history,
     ],
     readinessScore: 54,
@@ -140,14 +171,25 @@ test("celebrates quality work without grading the rider against a plan", () => {
 
   assert.equal(report.rideReflection.contribution, "quality_work");
   assert.match(report.rideReflection.headline, /Strong work/i);
-  assert.doesNotMatch(`${report.rideReflection.headline} ${report.rideReflection.detail}`, /pass|fail|matched|exceeded/i);
+  assert.doesNotMatch(
+    `${report.rideReflection.headline} ${report.rideReflection.detail}`,
+    /pass|fail|matched|exceeded/i,
+  );
   assert.equal(report.weeklyPlan[1].session, "Easy spin option · 40 min");
   assert.match(report.weeklyPlan[1].purpose, /quality work settle/i);
 });
 
 test("describes aerobic riding as useful even when effort naturally varies", () => {
   const report = buildCoachReport({
-    rides: [ride({ id: "today-aerobic", date: "2026-08-10T18:00:00Z", trainingType: "Zone 2", trainingLoad: 42, intensityFactor: 0.68 })],
+    rides: [
+      ride({
+        id: "today-aerobic",
+        date: "2026-08-10T18:00:00Z",
+        trainingType: "Zone 2",
+        trainingLoad: 42,
+        intensityFactor: 0.68,
+      }),
+    ],
     readinessScore: 64,
     subjective: { bodyCondition: "normal", sleepQuality: 4, legFreshness: "normal", motivation: 4 },
     checkInRecorded: true,

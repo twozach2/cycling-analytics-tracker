@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { app, BrowserWindow, dialog, safeStorage, session, shell } from "electron";
 import { LOCAL_APP_ORIGIN, isLocalAppUrl, isTrustedExternalUrl } from "./security";
+import { logger } from "../server/platform/logger";
 import type { startServer as StartServerFunction } from "../server/index";
 
 type LocalServer = ReturnType<typeof StartServerFunction>;
@@ -55,7 +56,9 @@ async function createWindow() {
   mainWindow.webContents.on("will-navigate", guardNavigation);
   mainWindow.webContents.on("will-redirect", guardNavigation);
   mainWindow.once("ready-to-show", () => mainWindow?.show());
-  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
   await mainWindow.loadURL(LOCAL_APP_ORIGIN);
 }
 
@@ -86,18 +89,28 @@ async function startDesktopApp() {
 if (hasSingleInstanceLock) {
   app.setAppUserModelId("com.twozach.cycling-analytics");
   app.on("second-instance", focusMainWindow);
-  app.whenReady().then(startDesktopApp).catch((error: unknown) => {
-    const detail = error instanceof Error ? error.message : String(error);
-    const startupDirectory = process.env.CYCLING_DATA_DIR || app.getPath("userData");
-    void mkdir(startupDirectory, { recursive: true })
-      .then(() => writeFile(path.join(startupDirectory, "startup-error.log"), `${detail}\n`, "utf8"))
-      .catch(() => undefined);
-    console.error("Cycling Analytics startup failed:", error);
-    dialog.showErrorBox("Cycling Analytics could not start", detail.includes("EADDRINUSE")
-      ? "Port 8722 is already in use. Close the other Cycling Analytics process and try again."
-      : detail);
-    app.quit();
-  });
+  app
+    .whenReady()
+    .then(startDesktopApp)
+    .catch((error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error);
+      const startupDirectory = process.env.CYCLING_DATA_DIR || app.getPath("userData");
+      void mkdir(startupDirectory, { recursive: true })
+        .then(() => writeFile(path.join(startupDirectory, "startup-error.log"), `${detail}\n`, "utf8"))
+        .catch(() => undefined);
+      logger.error("desktop startup failed", {
+        detail,
+        dataDirectory: startupDirectory,
+        stack: error instanceof Error ? (error.stack ?? null) : null,
+      });
+      dialog.showErrorBox(
+        "Cycling Analytics could not start",
+        detail.includes("EADDRINUSE")
+          ? "Port 8722 is already in use. Close the other Cycling Analytics process and try again."
+          : detail,
+      );
+      app.quit();
+    });
 }
 
 app.on("before-quit", () => {

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateReadiness, deriveRideMetrics, elapsedHoursSince, evaluateDecouplingEligibility, recommendRecovery } from "../lib/metrics.ts";
+import {
+  calculateReadiness,
+  deriveRideMetrics,
+  elapsedHoursSince,
+  evaluateDecouplingEligibility,
+  recommendRecovery,
+} from "../lib/metrics.ts";
 
 test("uses normalized power for intensity and load when available", () => {
   const metrics = deriveRideMetrics({
@@ -39,7 +45,11 @@ test("a localized pain concern overrides the numerical recovery estimate", () =>
     averageHeartRateBpm: 110,
     ftpWatts: 165,
   });
-  const recovery = recommendRecovery(metrics, 1800, 20, { bodyCondition: "pain_concern", painLocation: "knee", painSeverity: 3 });
+  const recovery = recommendRecovery(metrics, 1800, 20, {
+    bodyCondition: "pain_concern",
+    painLocation: "knee",
+    painSeverity: 3,
+  });
 
   assert.equal(recovery.status, "pain flag");
   assert.match(recovery.nextSession, /No hard riding/);
@@ -86,7 +96,13 @@ test("a substantial pain concern caps readiness even when every other signal is 
   const readiness = calculateReadiness({
     hoursSinceLastHardRide: 72,
     acuteChronicRatio: 0.9,
-    subjective: { sleepQuality: 5, legFreshness: "fresh", bodyCondition: "pain_concern", painSeverity: 5, motivation: 5 },
+    subjective: {
+      sleepQuality: 5,
+      legFreshness: "fresh",
+      bodyCondition: "pain_concern",
+      painSeverity: 5,
+      motivation: 5,
+    },
   });
 
   assert.equal(readiness.score, 39);
@@ -102,7 +118,13 @@ test("ordinary soreness affects readiness without acting as an injury override",
   const painConcern = calculateReadiness({
     hoursSinceLastHardRide: 72,
     acuteChronicRatio: 0.9,
-    subjective: { sleepQuality: 5, legFreshness: "fresh", bodyCondition: "pain_concern", painSeverity: 3, motivation: 5 },
+    subjective: {
+      sleepQuality: 5,
+      legFreshness: "fresh",
+      bodyCondition: "pain_concern",
+      painSeverity: 3,
+      motivation: 5,
+    },
   });
 
   assert.ok(mild.score > painConcern.score);
@@ -139,14 +161,25 @@ test("illness is a readiness and recovery safety override", () => {
     acuteChronicRatio: 0.9,
     subjective: { sleepQuality: 5, legFreshness: "fresh", bodyCondition: "illness", illnessSeverity: 5, motivation: 5 },
   });
-  const metrics = deriveRideMetrics({ movingTimeSeconds: 3600, averagePowerWatts: 110, normalizedPowerWatts: 112, averageHeartRateBpm: 130, ftpWatts: 165 });
+  const metrics = deriveRideMetrics({
+    movingTimeSeconds: 3600,
+    averagePowerWatts: 110,
+    normalizedPowerWatts: 112,
+    averageHeartRateBpm: 130,
+    ftpWatts: 165,
+  });
   const recovery = recommendRecovery(metrics, 3600, 0, { bodyCondition: "illness", illnessSeverity: 5 });
   assert.equal(readiness.score, 30);
   assert.equal(recovery.status, "illness flag");
   assert.match(recovery.nextSession, /withheld/i);
 });
 test("completed training today lowers remaining readiness with an auditable reason", () => {
-  const subjective = { sleepQuality: 5, legFreshness: "fresh" as const, bodyCondition: "normal" as const, motivation: 5 };
+  const subjective = {
+    sleepQuality: 5,
+    legFreshness: "fresh" as const,
+    bodyCondition: "normal" as const,
+    motivation: 5,
+  };
   const before = calculateReadiness({ hoursSinceLastHardRide: 72, acuteChronicRatio: 0.9, subjective });
   const after = calculateReadiness({
     hoursSinceLastHardRide: 0,
@@ -167,14 +200,26 @@ test("resting heart rate makes a conservative, explainable readiness adjustment"
   const baseline = calculateReadiness({
     hoursSinceLastHardRide: 48,
     acuteChronicRatio: 1,
-    subjective: { sleepQuality: 4, legFreshness: "normal", bodyCondition: "normal", motivation: 4, restingHeartRate: 60 },
+    subjective: {
+      sleepQuality: 4,
+      legFreshness: "normal",
+      bodyCondition: "normal",
+      motivation: 4,
+      restingHeartRate: 60,
+    },
     restingHeartRateBaseline: 60,
     checkInRecorded: true,
   });
   const elevated = calculateReadiness({
     hoursSinceLastHardRide: 48,
     acuteChronicRatio: 1,
-    subjective: { sleepQuality: 4, legFreshness: "normal", bodyCondition: "normal", motivation: 4, restingHeartRate: 68 },
+    subjective: {
+      sleepQuality: 4,
+      legFreshness: "normal",
+      bodyCondition: "normal",
+      motivation: 4,
+      restingHeartRate: 68,
+    },
     restingHeartRateBaseline: 60,
     checkInRecorded: true,
   });

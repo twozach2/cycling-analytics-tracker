@@ -85,6 +85,9 @@ test("SafeStorageSecretStore migrates the Phase 2 plaintext file on first read",
 test("SafeStorageSecretStore refuses to persist credentials without OS encryption", async () => {
   const safeStorage = new FakeSafeStorage();
   safeStorage.available = false;
-  const store = new SafeStorageSecretStore(safeStorage, path.join(tmpdir(), `cycling-unavailable-${crypto.randomUUID()}.json`));
+  const store = new SafeStorageSecretStore(
+    safeStorage,
+    path.join(tmpdir(), `cycling-unavailable-${crypto.randomUUID()}.json`),
+  );
   await assert.rejects(store.set(STRAVA_SECRETS.clientSecret, "secret"), /encryption is not available/i);
 });

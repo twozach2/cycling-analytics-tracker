@@ -1,13 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  index,
-  integer,
-  primaryKey,
-  real,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const riders = sqliteTable("riders", {
   id: text("id").primaryKey(),
@@ -21,14 +13,18 @@ export const riders = sqliteTable("riders", {
   lthrEffectiveAt: text("lthr_effective_at"),
   preferredCadenceLow: integer("preferred_cadence_low").notNull().default(85),
   preferredCadenceHigh: integer("preferred_cadence_high").notNull().default(90),
-  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const sourceFiles = sqliteTable(
   "source_files",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     filename: text("filename").notNull(),
     fileType: text("file_type", { enum: ["fit", "tcx", "gpx", "csv", "unknown"] }).notNull(),
     sha256: text("sha256").notNull(),
@@ -38,7 +34,9 @@ export const sourceFiles = sqliteTable(
       .notNull()
       .default("uploaded"),
     importError: text("import_error"),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex("idx_source_files_rider_sha256").on(table.riderId, table.sha256),
@@ -50,7 +48,9 @@ export const rides = sqliteTable(
   "rides",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     sourceFileId: text("source_file_id").references(() => sourceFiles.id, { onDelete: "set null" }),
     externalId: text("external_id"),
     source: text("source", { enum: ["strava_export", "zwift", "gpx", "tcx", "fit", "manual"] }).notNull(),
@@ -63,13 +63,17 @@ export const rides = sqliteTable(
     classificationConfidence: text("classification_confidence", { enum: ["low", "moderate", "high"] })
       .notNull()
       .default("low"),
-    classificationReason: text("classification_reason").notNull().default("Legacy classification; reclassify to add evidence."),
+    classificationReason: text("classification_reason")
+      .notNull()
+      .default("Legacy classification; reclassify to add evidence."),
     classificationVersion: text("classification_version").notNull().default("legacy"),
     timezone: text("timezone"),
     rideType: text("ride_type").notNull().default("unknown"),
     rideTypeSource: text("ride_type_source").notNull().default("legacy"),
     indoor: integer("indoor", { mode: "boolean" }).notNull().default(false),
-    environment: text("environment", { enum: ["virtual", "indoor", "outdoor"] }).notNull().default("outdoor"),
+    environment: text("environment", { enum: ["virtual", "indoor", "outdoor"] })
+      .notNull()
+      .default("outdoor"),
     workoutSubtype: text("workout_subtype", { enum: ["trainer_workout", "race"] }),
     routeName: text("route_name"),
     activityUrl: text("activity_url"),
@@ -100,8 +104,12 @@ export const rides = sqliteTable(
     kneePainAfter: integer("knee_pain_after"),
     footNumbness: integer("foot_numbness"),
     notes: text("notes").notNull().default(""),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
-    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     index("idx_rides_rider_started").on(table.riderId, table.startedAt),
@@ -115,7 +123,9 @@ export const lthrHistory = sqliteTable(
   "lthr_history",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     effectiveAt: text("effective_at").notNull(),
     lthrBpm: integer("lthr_bpm").notNull(),
     source: text("source", { enum: ["manual", "ride_candidate", "field_test"] }).notNull(),
@@ -123,13 +133,17 @@ export const lthrHistory = sqliteTable(
     confidence: text("confidence", { enum: ["low", "moderate", "high"] }).notNull(),
     algorithmVersion: text("algorithm_version"),
     notes: text("notes").notNull().default(""),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [index("idx_lthr_history_rider_effective").on(table.riderId, table.effectiveAt)],
 );
 
 export const activityStreams = sqliteTable("activity_streams", {
-  rideId: text("ride_id").primaryKey().references(() => rides.id, { onDelete: "cascade" }),
+  rideId: text("ride_id")
+    .primaryKey()
+    .references(() => rides.id, { onDelete: "cascade" }),
   r2Key: text("r2_key").notNull(),
   encoding: text("encoding").notNull().default("json+gzip"),
   sampleCount: integer("sample_count").notNull(),
@@ -140,7 +154,9 @@ export const activityStreams = sqliteTable("activity_streams", {
 });
 
 export const rideMetrics = sqliteTable("ride_metrics", {
-  rideId: text("ride_id").primaryKey().references(() => rides.id, { onDelete: "cascade" }),
+  rideId: text("ride_id")
+    .primaryKey()
+    .references(() => rides.id, { onDelete: "cascade" }),
   powerHeartRateRatio: real("power_heart_rate_ratio"),
   powerToWeightRatio: real("power_to_weight_ratio"),
   intensityFactor: real("intensity_factor"),
@@ -150,8 +166,12 @@ export const rideMetrics = sqliteTable("ride_metrics", {
   variabilityIndex: real("variability_index"),
   aerobicDecouplingPercent: real("aerobic_decoupling_percent"),
   decouplingEligible: integer("decoupling_eligible", { mode: "boolean" }).notNull().default(false),
-  decouplingConfidence: text("decoupling_confidence", { enum: ["none", "low", "moderate", "high"] }).notNull().default("none"),
-  decouplingEligibilityReason: text("decoupling_eligibility_reason").notNull().default("Detailed power and heart-rate streams are required."),
+  decouplingConfidence: text("decoupling_confidence", { enum: ["none", "low", "moderate", "high"] })
+    .notNull()
+    .default("none"),
+  decouplingEligibilityReason: text("decoupling_eligibility_reason")
+    .notNull()
+    .default("Detailed power and heart-rate streams are required."),
   stoppedPercent: real("stopped_percent"),
   cadenceStddev: real("cadence_stddev"),
   cadenceTargetPercent: real("cadence_target_percent"),
@@ -168,14 +188,20 @@ export const rideMetrics = sqliteTable("ride_metrics", {
   heartRateZone4Percent: real("heart_rate_zone_4_percent"),
   heartRateZone5Percent: real("heart_rate_zone_5_percent"),
   algorithmVersion: text("algorithm_version").notNull().default("phase1.1"),
-  dataQuality: text("data_quality", { enum: ["high", "medium", "low"] }).notNull().default("medium"),
-  calculatedAt: text("calculated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  dataQuality: text("data_quality", { enum: ["high", "medium", "low"] })
+    .notNull()
+    .default("medium"),
+  calculatedAt: text("calculated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const powerDuration = sqliteTable(
   "power_duration",
   {
-    rideId: text("ride_id").notNull().references(() => rides.id, { onDelete: "cascade" }),
+    rideId: text("ride_id")
+      .notNull()
+      .references(() => rides.id, { onDelete: "cascade" }),
     durationSeconds: integer("duration_seconds").notNull(),
     bestPowerWatts: real("best_power_watts").notNull(),
   },
@@ -186,13 +212,17 @@ export const ftpHistory = sqliteTable(
   "ftp_history",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     effectiveAt: text("effective_at").notNull(),
     ftpWatts: integer("ftp_watts").notNull(),
     weightKg: real("weight_kg"),
     source: text("source").notNull(),
     notes: text("notes").notNull().default(""),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [index("idx_ftp_history_rider_effective").on(table.riderId, table.effectiveAt)],
 );
@@ -201,10 +231,16 @@ export const riderGoals = sqliteTable(
   "rider_goals",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     targetFtpWatts: integer("target_ftp_watts").notNull(),
-    status: text("status", { enum: ["active", "achieved", "archived"] }).notNull().default("active"),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    status: text("status", { enum: ["active", "achieved", "archived"] })
+      .notNull()
+      .default("active"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
     achievedAt: text("achieved_at"),
   },
   (table) => [index("idx_rider_goals_rider_status").on(table.riderId, table.status)],
@@ -214,15 +250,21 @@ export const externalConnections = sqliteTable(
   "external_connections",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     provider: text("provider", { enum: ["strava", "garmin"] }).notNull(),
     externalAthleteId: text("external_athlete_id"),
     displayName: text("display_name"),
     expiresAt: integer("expires_at"),
     scopes: text("scopes").notNull().default(""),
     lastSyncedAt: text("last_synced_at"),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
-    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [
     uniqueIndex("idx_external_connections_rider_provider").on(table.riderId, table.provider),
@@ -234,10 +276,14 @@ export const oauthStates = sqliteTable(
   "oauth_states",
   {
     state: text("state").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     provider: text("provider", { enum: ["strava"] }).notNull(),
     expiresAt: integer("expires_at").notNull(),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [index("idx_oauth_states_rider_expires").on(table.riderId, table.expiresAt)],
 );
@@ -246,32 +292,50 @@ export const recoveryLogs = sqliteTable(
   "recovery_logs",
   {
     id: text("id").primaryKey(),
-    riderId: text("rider_id").notNull().references(() => riders.id, { onDelete: "cascade" }),
+    riderId: text("rider_id")
+      .notNull()
+      .references(() => riders.id, { onDelete: "cascade" }),
     loggedAt: text("logged_at").notNull(),
     sleepQuality: integer("sleep_quality"),
     legFreshness: text("leg_freshness", { enum: ["fresh", "normal", "heavy", "dead"] }),
     motivation: integer("motivation"),
     generalSoreness: integer("general_soreness"),
     kneePain: integer("knee_pain"),
-    bodyCondition: text("body_condition", { enum: ["normal", "mild_soreness", "significant_soreness", "pain_concern", "illness"] }),
-    painLocation: text("pain_location", { enum: ["unspecified", "knee", "back", "neck_shoulders", "hands_wrists", "hips", "saddle_contact", "other"] }),
+    bodyCondition: text("body_condition", {
+      enum: ["normal", "mild_soreness", "significant_soreness", "pain_concern", "illness"],
+    }),
+    painLocation: text("pain_location", {
+      enum: ["unspecified", "knee", "back", "neck_shoulders", "hands_wrists", "hips", "saddle_contact", "other"],
+    }),
     painSeverity: integer("pain_severity"),
     illnessSeverity: integer("illness_severity"),
     restingHeartRate: integer("resting_heart_rate"),
     notes: text("notes").notNull().default(""),
-    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
   },
   (table) => [index("idx_recovery_logs_rider_logged").on(table.riderId, table.loggedAt)],
 );
 
 export const recoveryRecommendations = sqliteTable("recovery_recommendations", {
   id: text("id").primaryKey(),
-  rideId: text("ride_id").notNull().references(() => rides.id, { onDelete: "cascade" }),
+  rideId: text("ride_id")
+    .notNull()
+    .references(() => rides.id, { onDelete: "cascade" }),
   minimumHours: integer("minimum_hours").notNull(),
   maximumHours: integer("maximum_hours").notNull(),
   status: text("status").notNull(),
   nextSession: text("next_session").notNull(),
   reasonsJson: text("reasons_json").notNull().default("[]"),
   algorithmVersion: text("algorithm_version").notNull().default("phase1.1"),
-  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const featureUsage = sqliteTable("feature_usage", {
+  feature: text("feature").primaryKey(),
+  count: integer("count").notNull().default(0),
+  lastUsedAt: text("last_used_at").notNull(),
 });

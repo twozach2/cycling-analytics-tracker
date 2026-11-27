@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildCoachReport } from "../lib/coach.ts";
 import { assessRideDataQuality } from "../lib/data-quality.ts";
-import { buildCyclingMarkdown, cyclingMarkdownFilename, cyclingRideMarkdownFilename, METHOD_DEFINITIONS, type MarkdownRide } from "../lib/markdown-export.ts";
+import {
+  buildCyclingMarkdown,
+  cyclingMarkdownFilename,
+  cyclingRideMarkdownFilename,
+  METHOD_DEFINITIONS,
+  type MarkdownRide,
+} from "../lib/markdown-export.ts";
 
 const ride: MarkdownRide = {
   id: "ride-1",
@@ -68,11 +74,15 @@ const ride: MarkdownRide = {
 };
 
 test("Markdown export contains rider configuration, methodology, and complete ride metrics", () => {
-  const markdown = buildCyclingMarkdown([ride], {
-    ftpWatts: 165,
-    bodyWeightKg: 275 / 2.2046226218,
-    dataMode: "saved",
-  }, new Date("2026-08-07T18:00:00.000Z"));
+  const markdown = buildCyclingMarkdown(
+    [ride],
+    {
+      ftpWatts: 165,
+      bodyWeightKg: 275 / 2.2046226218,
+      dataMode: "saved",
+    },
+    new Date("2026-08-07T18:00:00.000Z"),
+  );
 
   assert.match(markdown, /^# Cycling Analytics Export/m);
   assert.match(markdown, /FTP: 165 W/);
@@ -107,11 +117,22 @@ test("Markdown export contains rider configuration, methodology, and complete ri
 });
 
 test("Markdown export labels unavailable optional ride metrics", () => {
-  const markdown = buildCyclingMarkdown([{ ...ride, normalizedPower: null, decoupling: -11.2, decouplingEligible: false, decouplingEligibilityReason: "Warm-up dominated." }], {
-    ftpWatts: 200,
-    bodyWeightKg: 80,
-    dataMode: "demo",
-  });
+  const markdown = buildCyclingMarkdown(
+    [
+      {
+        ...ride,
+        normalizedPower: null,
+        decoupling: -11.2,
+        decouplingEligible: false,
+        decouplingEligibilityReason: "Warm-up dominated.",
+      },
+    ],
+    {
+      ftpWatts: 200,
+      bodyWeightKg: 80,
+      dataMode: "demo",
+    },
+  );
   assert.match(markdown, /Data status: Fictional demo data/);
   assert.match(markdown, /Normalized power: Not available W/);
   assert.match(markdown, /Aerobic decoupling: Not suitable for interpretation/);
@@ -119,33 +140,39 @@ test("Markdown export labels unavailable optional ride metrics", () => {
 });
 test("Markdown export includes an auditable Coach Mode snapshot", () => {
   const coachReport = buildCoachReport({
-    rides: [{
-      id: ride.id,
-      name: ride.name,
-      date: "2026-08-07T12:00:00.000Z",
-      trainingType: ride.type,
-      context: ride.context!,
-      environment: ride.environment!,
-      movingTimeSeconds: ride.movingTimeSeconds,
-      trainingLoad: ride.trainingLoad,
-      intensityFactor: ride.intensityFactor,
-      averagePower: ride.averagePower,
-      averageHeartRate: ride.averageHeartRate,
-      powerHeartRateRatio: ride.powerHeartRateRatio,
-      classificationConfidence: ride.classificationConfidence!,
-      dataQualityLevel: ride.dataQuality!.level,
-    }],
+    rides: [
+      {
+        id: ride.id,
+        name: ride.name,
+        date: "2026-08-07T12:00:00.000Z",
+        trainingType: ride.type,
+        context: ride.context!,
+        environment: ride.environment!,
+        movingTimeSeconds: ride.movingTimeSeconds,
+        trainingLoad: ride.trainingLoad,
+        intensityFactor: ride.intensityFactor,
+        averagePower: ride.averagePower,
+        averageHeartRate: ride.averageHeartRate,
+        powerHeartRateRatio: ride.powerHeartRateRatio,
+        classificationConfidence: ride.classificationConfidence!,
+        dataQualityLevel: ride.dataQuality!.level,
+      },
+    ],
     readinessScore: 72,
     subjective: { bodyCondition: "normal", sleepQuality: 4, legFreshness: "normal", motivation: 4 },
     checkInRecorded: true,
     referenceDate: "2026-08-10T12:00:00.000Z",
   });
-  const markdown = buildCyclingMarkdown([ride], {
-    ftpWatts: 165,
-    bodyWeightKg: 275 / 2.2046226218,
-    dataMode: "saved",
-    coachReport,
-  }, new Date("2026-08-10T12:00:00.000Z"));
+  const markdown = buildCyclingMarkdown(
+    [ride],
+    {
+      ftpWatts: 165,
+      bodyWeightKg: 275 / 2.2046226218,
+      dataMode: "saved",
+      coachReport,
+    },
+    new Date("2026-08-10T12:00:00.000Z"),
+  );
 
   assert.match(markdown, /## Coach Mode snapshot/);
   assert.match(markdown, /Algorithm: coach-v3/);

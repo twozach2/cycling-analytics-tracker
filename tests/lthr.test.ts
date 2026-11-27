@@ -30,14 +30,16 @@ test("detects a reviewable high-confidence LTHR candidate from a controlled fiel
 
 test("accepts a sub-30-minute threshold-like effort only as moderate confidence", () => {
   const seconds = 28 * 60;
-  const candidate = detectLthrCandidate(thresholdRide({
-    movingTimeSeconds: seconds,
-    rideType: "Threshold",
-    rideContext: "ordinary",
-    time: Array.from({ length: seconds }, (_, index) => index),
-    watts: Array.from({ length: seconds }, (_, index) => index >= 26 * 60 ? 110 : 165 + Math.sin(index / 12) * 5),
-    heartRate: Array.from({ length: seconds }, (_, index) => 150 + Math.min(16, index / 30)),
-  }));
+  const candidate = detectLthrCandidate(
+    thresholdRide({
+      movingTimeSeconds: seconds,
+      rideType: "Threshold",
+      rideContext: "ordinary",
+      time: Array.from({ length: seconds }, (_, index) => index),
+      watts: Array.from({ length: seconds }, (_, index) => (index >= 26 * 60 ? 110 : 165 + Math.sin(index / 12) * 5)),
+      heartRate: Array.from({ length: seconds }, (_, index) => 150 + Math.min(16, index / 30)),
+    }),
+  );
   assert.ok(candidate);
   assert.equal(candidate.lthrBpm, 166);
   assert.equal(candidate.confidence, "moderate");
@@ -46,8 +48,18 @@ test("accepts a sub-30-minute threshold-like effort only as moderate confidence"
 
 test("withholds candidates from variable or still-ramping efforts", () => {
   const seconds = 25 * 60;
-  const variable = thresholdRide({ movingTimeSeconds: seconds, time: Array.from({ length: seconds }, (_, index) => index), watts: Array.from({ length: seconds }, (_, index) => index % 60 < 30 ? 235 : 90), heartRate: Array.from({ length: seconds }, (_, index) => 160 + Math.sin(index / 200)) });
-  const ramping = thresholdRide({ movingTimeSeconds: seconds, time: Array.from({ length: seconds }, (_, index) => index), watts: Array.from({ length: seconds }, () => 165), heartRate: Array.from({ length: seconds }, (_, index) => 120 + index / 30) });
+  const variable = thresholdRide({
+    movingTimeSeconds: seconds,
+    time: Array.from({ length: seconds }, (_, index) => index),
+    watts: Array.from({ length: seconds }, (_, index) => (index % 60 < 30 ? 235 : 90)),
+    heartRate: Array.from({ length: seconds }, (_, index) => 160 + Math.sin(index / 200)),
+  });
+  const ramping = thresholdRide({
+    movingTimeSeconds: seconds,
+    time: Array.from({ length: seconds }, (_, index) => index),
+    watts: Array.from({ length: seconds }, () => 165),
+    heartRate: Array.from({ length: seconds }, (_, index) => 120 + index / 30),
+  });
   assert.equal(detectLthrCandidate(variable), null);
   assert.equal(detectLthrCandidate(ramping), null);
 });

@@ -35,8 +35,24 @@ test("uses explicit, non-overlapping boundary labels", () => {
 
 test("weekly aggregation is sample weighted", () => {
   const result = aggregateHeartRateZones([
-    { thresholdBpm: 150, sampleCount: 100, zone1Percent: 100, zone2Percent: 0, zone3Percent: 0, zone4Percent: 0, zone5Percent: 0 },
-    { thresholdBpm: 150, sampleCount: 300, zone1Percent: 0, zone2Percent: 100, zone3Percent: 0, zone4Percent: 0, zone5Percent: 0 },
+    {
+      thresholdBpm: 150,
+      sampleCount: 100,
+      zone1Percent: 100,
+      zone2Percent: 0,
+      zone3Percent: 0,
+      zone4Percent: 0,
+      zone5Percent: 0,
+    },
+    {
+      thresholdBpm: 150,
+      sampleCount: 300,
+      zone1Percent: 0,
+      zone2Percent: 100,
+      zone3Percent: 0,
+      zone4Percent: 0,
+      zone5Percent: 0,
+    },
   ]);
   assert.equal(result?.sampleCount, 400);
   assert.equal(result?.zone1Percent, 25);

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+dist-installers/
+coverage/
+drizzle/
+examples/
+package-lock.json
+reports/
+docs/api.md
+*.cpuprofile
+*.heapprofile

@@ -1,4 +1,4 @@
-import { getDb } from "../../../../../db";
+import { getDb } from "../../../../../server/platform/db";
 import { oauthStates, riders } from "../../../../../db/schema";
 import { currentRider } from "../../../../../lib/current-rider";
 import { getSecretStore, STRAVA_SECRETS } from "../../../../../server/platform/secret-store";

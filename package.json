@@ -16,6 +16,7 @@
   },
   "scripts": {
     "dev": "concurrently -k -n api,web -c cyan,green \"tsx watch server/index.ts\" \"vite\"",
+    "prepare": "husky",
     "dev:preview:services": "concurrently -k -n api,web -c cyan,green \"node --watch --import tsx server/index.ts\" \"vite --host 127.0.0.1 --port 5173 --strictPort\"",
     "preview:web": "tsx scripts/start-web-preview.ts",
     "preview:install-shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-web-preview-shortcut.ps1",
@@ -29,9 +30,35 @@
     "dist:mac:unsigned": "npm run build:desktop && electron-builder --mac --publish never -c.mac.identity=null -c.mac.hardenedRuntime=false -c.mac.notarize=false",
     "dist:linux": "npm run build:desktop && electron-builder --linux AppImage deb --publish never",
     "start": "tsx server/index.ts",
-    "test": "npm run build && node --import tsx --test tests/coach.test.ts tests/heart-rate.test.ts tests/lthr.test.ts tests/data-quality.test.ts tests/cadence.test.ts tests/comparability.test.ts tests/markdown-export.test.ts tests/metrics.test.ts tests/recovery.test.ts tests/phase3.test.ts tests/strava-sync.test.ts tests/secret-store.test.ts tests/safe-storage-secret-store.test.ts tests/strava-settings.test.ts tests/electron-security.test.ts tests/electron-oauth.test.ts tests/distribution.test.ts tests/local-server.test.ts tests/rendered-html.test.mjs",
+    "test": "npm run build && node --import tsx --test tests/coach.test.ts tests/heart-rate.test.ts tests/lthr.test.ts tests/data-quality.test.ts tests/cadence.test.ts tests/comparability.test.ts tests/markdown-export.test.ts tests/metrics.test.ts tests/recovery.test.ts tests/phase3.test.ts tests/strava-sync.test.ts tests/secret-store.test.ts tests/safe-storage-secret-store.test.ts tests/strava-settings.test.ts tests/electron-security.test.ts tests/electron-oauth.test.ts tests/distribution.test.ts tests/local-server.test.ts tests/rendered-html.test.mjs tests/logger.test.ts tests/resilience.test.ts tests/feature-flags.test.ts tests/observability.test.ts tests/n-plus-one.test.ts tests/usage.test.ts tests/security-scan.test.ts",
+    "test:timed": "node scripts/test-timing.mjs",
     "lint": "eslint . --ignore-pattern dist",
-    "db:generate": "drizzle-kit generate"
+    "lint:fix": "eslint . --ignore-pattern dist --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "drizzle-kit generate",
+    "check:files": "node scripts/check-file-sizes.mjs",
+    "check:todo": "node scripts/check-todo.mjs",
+    "check:agents-md": "node scripts/check-agents-md.mjs",
+    "docs:generate": "node scripts/generate-api-docs.mjs",
+    "check:api-docs": "node scripts/check-api-docs.mjs",
+    "check:docs-stale": "node scripts/generate-api-docs.mjs --check",
+    "check:knip": "knip",
+    "check:duplicates": "jscpd --silent",
+    "check:boundaries": "depcruise app src lib server db electron tests --config .dependency-cruiser.cjs",
+    "check:coverage": "node scripts/check-coverage.mjs",
+    "analyze:bundle": "node scripts/analyze-bundle.mjs",
+    "bench": "node --import tsx scripts/bench.ts",
+    "profile:cpu": "node --cpu-prof --import tsx server/index.ts",
+    "profile:heap": "node --heap-prof --import tsx server/index.ts"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mjs,js,jsx,css,json,md,yml,yaml}": [
+      "prettier --write"
+    ],
+    "*.{ts,tsx,mjs,js,jsx}": [
+      "eslint --fix"
+    ]
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -53,6 +80,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",
     "concurrently": "^10.0.4",
+    "dependency-cruiser": "^18.9.0",
     "drizzle-kit": "0.31.10",
     "electron": "^43.3.0",
     "electron-builder": "^26.15.3",
@@ -62,6 +90,11 @@
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "16.4.0",
+    "husky": "^9.1.7",
+    "jscpd": "^5.4.3",
+    "knip": "^6.48.0",
+    "lint-staged": "^17.6.2",
+    "prettier": "^3.10.1",
     "tailwindcss": "4.2.1",
     "tsx": "^4.23.11",
     "typescript": "5.9.3",

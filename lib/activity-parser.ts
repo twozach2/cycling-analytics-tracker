@@ -48,22 +48,7 @@ export type ActivitySample = {
   distance: number | null;
 };
 
-export const POWER_DURATION_TARGETS_SECONDS = [
-  5,
-  15,
-  30,
-  60,
-  120,
-  300,
-  480,
-  600,
-  900,
-  1200,
-  1800,
-  2700,
-  3600,
-  5400,
-] as const;
+const POWER_DURATION_TARGETS_SECONDS = [5, 15, 30, 60, 120, 300, 480, 600, 900, 1200, 1800, 2700, 3600, 5400] as const;
 
 const numberOrNull = (value: string | null | undefined) => {
   if (!value) return null;
@@ -140,22 +125,29 @@ function derivePowerStatistics(samples: ActivitySample[]) {
       ? round(fallbackPower.reduce((sum, value) => sum + value, 0) / fallbackPower.length)
       : null;
   const normalizedPower = rollingWindowCount ? round((fourthPowerTotal / rollingWindowCount) ** 0.25) : null;
-  const variabilityIndex = normalizedPower !== null && averagePower !== null && averagePower > 0
-    ? round(normalizedPower / averagePower, 3)
-    : null;
+  const variabilityIndex =
+    normalizedPower !== null && averagePower !== null && averagePower > 0
+      ? round(normalizedPower / averagePower, 3)
+      : null;
   return { averagePower, normalizedPower, variabilityIndex };
 }
 
 export function deriveStreamMetrics(samples: ActivitySample[], lthrBpm?: number | null) {
   const power = derivePowerStatistics(samples);
-  const cadence = samples.map((sample) => sample.cadence).filter((value): value is number => value !== null && value > 0);
+  const cadence = samples
+    .map((sample) => sample.cadence)
+    .filter((value): value is number => value !== null && value > 0);
   const cadenceMean = cadence.length ? cadence.reduce((sum, value) => sum + value, 0) / cadence.length : null;
-  const cadenceStddev = cadenceMean === null ? null : Math.sqrt(cadence.reduce((sum, value) => sum + ((value - cadenceMean) ** 2), 0) / cadence.length);
-  const cadencePercent = (predicate: (value: number) => boolean) => cadence.length
-    ? round((cadence.filter(predicate).length / cadence.length) * 100)
-    : null;
+  const cadenceStddev =
+    cadenceMean === null
+      ? null
+      : Math.sqrt(cadence.reduce((sum, value) => sum + (value - cadenceMean) ** 2, 0) / cadence.length);
+  const cadencePercent = (predicate: (value: number) => boolean) =>
+    cadence.length ? round((cadence.filter(predicate).length / cadence.length) * 100) : null;
 
-  const paired = samples.filter((sample) => sample.power !== null && sample.power > 0 && sample.heartRate !== null && sample.heartRate > 0);
+  const paired = samples.filter(
+    (sample) => sample.power !== null && sample.power > 0 && sample.heartRate !== null && sample.heartRate > 0,
+  );
   let aerobicDecouplingPercent: number | null = null;
   if (paired.length >= 40) {
     const bucketCount = 10;
@@ -163,7 +155,8 @@ export function deriveStreamMetrics(samples: ActivitySample[], lthrBpm?: number 
     const timed = paired.filter((sample) => sample.time !== null).sort((a, b) => a.time! - b.time!);
     const firstTime = timed.at(0)?.time ?? null;
     const lastTime = timed.at(-1)?.time ?? null;
-    const useTimeBuckets = timed.length >= paired.length * 0.8 && firstTime !== null && lastTime !== null && lastTime > firstTime;
+    const useTimeBuckets =
+      timed.length >= paired.length * 0.8 && firstTime !== null && lastTime !== null && lastTime > firstTime;
     const ordered = useTimeBuckets ? timed : paired;
     ordered.forEach((sample, index) => {
       const progress = useTimeBuckets
@@ -182,20 +175,39 @@ export function deriveStreamMetrics(samples: ActivitySample[], lthrBpm?: number 
       const midpoint = Math.floor(sorted.length / 2);
       return sorted.length % 2 ? sorted[midpoint] : (sorted[midpoint - 1] + sorted[midpoint]) / 2;
     };
-    const bucketEfficiencies = buckets.map((bucket) => bucket.length >= 4 ? efficiency(bucket) : null);
+    const bucketEfficiencies = buckets.map((bucket) => (bucket.length >= 4 ? efficiency(bucket) : null));
     const midpoint = Math.floor(bucketCount / 2);
     const firstValues = bucketEfficiencies.slice(1, midpoint).filter((value): value is number => value !== null);
-    const secondValues = bucketEfficiencies.slice(midpoint, bucketCount - 1).filter((value): value is number => value !== null);
+    const secondValues = bucketEfficiencies
+      .slice(midpoint, bucketCount - 1)
+      .filter((value): value is number => value !== null);
     const first = firstValues.length >= 3 ? median(firstValues) : null;
     const second = secondValues.length >= 3 ? median(secondValues) : null;
-    if (first !== null && second !== null && first > 0) aerobicDecouplingPercent = round(((first - second) / first) * 100);
+    if (first !== null && second !== null && first > 0)
+      aerobicDecouplingPercent = round(((first - second) / first) * 100);
   }
 
-  const timedHeartRate = samples.filter((sample) => sample.time !== null && sample.heartRate !== null && sample.heartRate > 0);
+  const timedHeartRate = samples.filter(
+    (sample) => sample.time !== null && sample.heartRate !== null && sample.heartRate > 0,
+  );
   const firstTime = timedHeartRate.at(0)?.time ?? null;
   const lastTime = timedHeartRate.at(-1)?.time ?? null;
-  const first15HeartRate = firstTime === null ? null : average(timedHeartRate.filter((sample) => sample.time! <= firstTime + (15 * 60 * 1000)).map((sample) => sample.heartRate));
-  const final15HeartRate = lastTime === null ? null : average(timedHeartRate.filter((sample) => sample.time! >= lastTime - (15 * 60 * 1000)).map((sample) => sample.heartRate));
+  const first15HeartRate =
+    firstTime === null
+      ? null
+      : average(
+          timedHeartRate
+            .filter((sample) => sample.time! <= firstTime + 15 * 60 * 1000)
+            .map((sample) => sample.heartRate),
+        );
+  const final15HeartRate =
+    lastTime === null
+      ? null
+      : average(
+          timedHeartRate
+            .filter((sample) => sample.time! >= lastTime - 15 * 60 * 1000)
+            .map((sample) => sample.heartRate),
+        );
 
   return {
     ...power,
@@ -209,7 +221,10 @@ export function deriveStreamMetrics(samples: ActivitySample[], lthrBpm?: number 
     cadenceHighPercent: cadencePercent((value) => value > 100),
     first15HeartRate: first15HeartRate === null ? null : round(first15HeartRate),
     final15HeartRate: final15HeartRate === null ? null : round(final15HeartRate),
-    heartRateZones: deriveHeartRateZones(samples.map((sample) => sample.heartRate), lthrBpm),
+    heartRateZones: deriveHeartRateZones(
+      samples.map((sample) => sample.heartRate),
+      lthrBpm,
+    ),
   };
 }
 
@@ -218,18 +233,27 @@ type TimedPowerSample = { time: number; power: number };
 function normalizePowerSamples(samples: ActivitySample[]) {
   const duplicateBuckets = new Map<number, { total: number; count: number }>();
   for (const sample of samples) {
-    if (sample.time === null || sample.power === null || sample.power < 0 || !Number.isFinite(sample.time) || !Number.isFinite(sample.power)) continue;
+    if (
+      sample.time === null ||
+      sample.power === null ||
+      sample.power < 0 ||
+      !Number.isFinite(sample.time) ||
+      !Number.isFinite(sample.power)
+    )
+      continue;
     const bucket = duplicateBuckets.get(sample.time) ?? { total: 0, count: 0 };
     bucket.total += sample.power;
     bucket.count += 1;
     duplicateBuckets.set(sample.time, bucket);
   }
-  return Array.from(duplicateBuckets, ([time, bucket]) => ({ time, power: bucket.total / bucket.count }))
-    .sort((a, b) => a.time - b.time);
+  return Array.from(duplicateBuckets, ([time, bucket]) => ({ time, power: bucket.total / bucket.count })).sort(
+    (a, b) => a.time - b.time,
+  );
 }
 
 function medianPositiveDelta(samples: TimedPowerSample[]) {
-  const deltas = samples.slice(1)
+  const deltas = samples
+    .slice(1)
     .map((sample, index) => sample.time - samples[index].time)
     .filter((delta) => delta > 0)
     .sort((a, b) => a - b);
@@ -268,7 +292,7 @@ function buildPowerIntegral(samples: TimedPowerSample[]): PowerIntegral {
   const cumulativeWattMilliseconds = [0];
   for (let index = 1; index < samples.length; index += 1) {
     const elapsedMs = samples[index].time - samples[index - 1].time;
-    cumulativeWattMilliseconds[index] = cumulativeWattMilliseconds[index - 1] + (samples[index - 1].power * elapsedMs);
+    cumulativeWattMilliseconds[index] = cumulativeWattMilliseconds[index - 1] + samples[index - 1].power * elapsedMs;
   }
   return {
     samples,
@@ -288,7 +312,7 @@ function powerIntegralAt(segment: PowerIntegral, time: number) {
     if (segment.samples[midpoint].time <= time) low = midpoint;
     else high = midpoint;
   }
-  return segment.cumulativeWattMilliseconds[low] + (segment.samples[low].power * (time - segment.samples[low].time));
+  return segment.cumulativeWattMilliseconds[low] + segment.samples[low].power * (time - segment.samples[low].time);
 }
 
 function bestPowerForDuration(segment: PowerIntegral, durationMs: number) {
@@ -319,25 +343,18 @@ export function derivePowerDuration(samples: ActivitySample[]) {
 }
 
 const haversineMeters = (a: ActivitySample, b: ActivitySample) => {
-  if (
-    a.latitude === null ||
-    a.longitude === null ||
-    b.latitude === null ||
-    b.longitude === null
-  ) return 0;
+  if (a.latitude === null || a.longitude === null || b.latitude === null || b.longitude === null) return 0;
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
   const earthRadius = 6_371_000;
   const dLat = radians(b.latitude - a.latitude);
   const dLon = radians(b.longitude - a.longitude);
   const lat1 = radians(a.latitude);
   const lat2 = radians(b.latitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
   return earthRadius * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
 
-export function parseXmlActivity(xmlText: string, filename: string, lthrBpm?: number | null): DetectedActivity {
+function parseXmlActivity(xmlText: string, filename: string, lthrBpm?: number | null): DetectedActivity {
   const document = new DOMParser().parseFromString(xmlText, "application/xml");
   if (document.querySelector("parsererror")) throw new Error("This XML file could not be read.");
 
@@ -348,11 +365,9 @@ export function parseXmlActivity(xmlText: string, filename: string, lthrBpm?: nu
 
   const samples: ActivitySample[] = trackpoints.map((point) => {
     const latitude =
-      numberOrNull(point.getAttribute("lat")) ??
-      numberOrNull(textByLocalName(point, ["latitudedegrees"]));
+      numberOrNull(point.getAttribute("lat")) ?? numberOrNull(textByLocalName(point, ["latitudedegrees"]));
     const longitude =
-      numberOrNull(point.getAttribute("lon")) ??
-      numberOrNull(textByLocalName(point, ["longitudedegrees"]));
+      numberOrNull(point.getAttribute("lon")) ?? numberOrNull(textByLocalName(point, ["longitudedegrees"]));
     const timestamp = textByLocalName(point, ["time"]);
     return {
       time: timestamp ? Date.parse(timestamp) : null,
@@ -431,7 +446,11 @@ const fitDate = (value: unknown) => {
   return null;
 };
 
-export async function parseFitActivity(buffer: ArrayBuffer, filename: string, lthrBpm?: number | null): Promise<DetectedActivity> {
+async function parseFitActivity(
+  buffer: ArrayBuffer,
+  filename: string,
+  lthrBpm?: number | null,
+): Promise<DetectedActivity> {
   const { Decoder, Stream } = await import("@garmin/fitsdk");
   const validationStream = Stream.fromArrayBuffer(buffer);
   if (!Decoder.isFIT(validationStream)) throw new Error("This file does not contain a valid FIT header.");
@@ -447,15 +466,19 @@ export async function parseFitActivity(buffer: ArrayBuffer, filename: string, lt
   });
   const session = messages.sessionMesgs?.[0];
   const records = messages.recordMesgs ?? [];
-  if (!session && !records.length) throw new Error("No cycling session or activity records were found in this FIT file.");
+  if (!session && !records.length)
+    throw new Error("No cycling session or activity records were found in this FIT file.");
 
   const firstRecordTime = fitDate(records.at(0)?.timestamp);
   const lastRecordTime = fitDate(records.at(-1)?.timestamp);
   const startedAt = fitDate(session?.startTime) ?? firstRecordTime;
-  const recordDuration = firstRecordTime && lastRecordTime
-    ? Math.max(0, (lastRecordTime.getTime() - firstRecordTime.getTime()) / 1000)
-    : null;
-  const recordDistances = records.map((record) => fitNumber(record.distance)).filter((value): value is number => value !== null);
+  const recordDuration =
+    firstRecordTime && lastRecordTime
+      ? Math.max(0, (lastRecordTime.getTime() - firstRecordTime.getTime()) / 1000)
+      : null;
+  const recordDistances = records
+    .map((record) => fitNumber(record.distance))
+    .filter((value): value is number => value !== null);
   const powerValues = records.map((record) => fitNumber(record.power));
   const heartRateValues = records.map((record) => fitNumber(record.heartRate));
   const cadenceValues = records.map((record) => fitNumber(record.cadence));
@@ -488,7 +511,9 @@ export async function parseFitActivity(buffer: ArrayBuffer, filename: string, lt
   const recordedNormalizedPower = fitNumber(session?.normalizedPower);
   const streams = deriveStreamMetrics(recordSamples, lthrBpm);
   const normalizedPower = recordedNormalizedPower ?? streams.normalizedPower;
-  const subSport = String(session?.subSport ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  const subSport = String(session?.subSport ?? "")
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
   const virtual = subSport.includes("virtual");
   const indoor = virtual || subSport.includes("indoor");
   return {
@@ -507,10 +532,12 @@ export async function parseFitActivity(buffer: ArrayBuffer, filename: string, lt
     ...streams,
     averagePower,
     normalizedPower,
-    normalizedPowerSource: recordedNormalizedPower !== null ? "recorded" : normalizedPower !== null ? "computed" : "unavailable",
-    variabilityIndex: normalizedPower !== null && averagePower !== null && averagePower > 0
-      ? round(normalizedPower / averagePower, 3)
-      : streams.variabilityIndex,
+    normalizedPowerSource:
+      recordedNormalizedPower !== null ? "recorded" : normalizedPower !== null ? "computed" : "unavailable",
+    variabilityIndex:
+      normalizedPower !== null && averagePower !== null && averagePower > 0
+        ? round(normalizedPower / averagePower, 3)
+        : streams.variabilityIndex,
     powerDuration: derivePowerDuration(recordSamples),
     sampleCount: records.length,
     streamSampleCounts: countActivitySampleRecords(recordSamples),

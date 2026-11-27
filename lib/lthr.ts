@@ -1,6 +1,6 @@
-export const LTHR_CANDIDATE_ALGORITHM_VERSION = "lthr-candidate-v1";
+const LTHR_CANDIDATE_ALGORITHM_VERSION = "lthr-candidate-v1";
 
-export type LthrConfidence = "low" | "moderate" | "high";
+type LthrConfidence = "low" | "moderate" | "high";
 
 export type LthrCandidateInput = {
   rideId: string;
@@ -44,7 +44,7 @@ const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + 
 
 const standardDeviation = (values: readonly number[]) => {
   const average = mean(values);
-  return Math.sqrt(values.reduce((sum, value) => sum + ((value - average) ** 2), 0) / values.length);
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / values.length);
 };
 
 const round = (value: number, digits = 1) => {
@@ -114,39 +114,41 @@ export function detectLthrCandidate(input: LthrCandidateInput): LthrCandidate | 
 
   const firstTime = Math.ceil(samples[0].time);
   const finalTime = Math.floor(samples.at(-1)!.time);
-  const windows = [] as Array<NonNullable<ReturnType<typeof windowEvidence>> & { powerPercentFtp: number; score: number }>;
-  for (let start = firstTime; start + (20 * 60) - 1 <= finalTime; start += 5) {
+  const windows = [] as Array<
+    NonNullable<ReturnType<typeof windowEvidence>> & { powerPercentFtp: number; score: number }
+  >;
+  for (let start = firstTime; start + 20 * 60 - 1 <= finalTime; start += 5) {
     const evidence = windowEvidence(samples, start, 20 * 60);
     if (!evidence) continue;
     const powerPercentFtp = (evidence.averagePowerWatts / ftp) * 100;
     if (powerPercentFtp < 90 || powerPercentFtp > 115) continue;
-    if (evidence.powerVariationPercent > 15 || evidence.rawPowerVariationPercent > 40 || evidence.zeroPowerPercent > 5) continue;
+    if (evidence.powerVariationPercent > 15 || evidence.rawPowerVariationPercent > 40 || evidence.zeroPowerPercent > 5)
+      continue;
     if (evidence.heartRateChangeBpm < -5 || evidence.heartRateChangeBpm > 8) continue;
-    const score = (
-      100
-      - Math.abs(powerPercentFtp - 100) * 0.8
-      - evidence.powerVariationPercent * 0.5
-      - Math.abs(evidence.heartRateChangeBpm) * 1.5
-      + evidence.averageHeartRateBpm * 0.02
-      + start * 0.0001
-    );
+    const score =
+      100 -
+      Math.abs(powerPercentFtp - 100) * 0.8 -
+      evidence.powerVariationPercent * 0.5 -
+      Math.abs(evidence.heartRateChangeBpm) * 1.5 +
+      evidence.averageHeartRateBpm * 0.02 +
+      start * 0.0001;
     windows.push({ ...evidence, powerPercentFtp, score });
   }
   const best = windows.sort((left, right) => right.score - left.score)[0];
   if (!best) return null;
 
   const markedFieldTest = /ftp\s*test|threshold\s*test/i.test(input.rideType);
-  const highConfidence = (
-    input.movingTimeSeconds >= 30 * 60
-    && markedFieldTest
-    && best.coveragePercent >= 98
-    && best.powerVariationPercent <= 10
-    && best.zeroPowerPercent <= 1
-    && best.heartRateChangeBpm >= -2
-    && best.heartRateChangeBpm <= 6
-  );
+  const highConfidence =
+    input.movingTimeSeconds >= 30 * 60 &&
+    markedFieldTest &&
+    best.coveragePercent >= 98 &&
+    best.powerVariationPercent <= 10 &&
+    best.zeroPowerPercent <= 1 &&
+    best.heartRateChangeBpm >= -2 &&
+    best.heartRateChangeBpm <= 6;
   const limitations: string[] = [];
-  if (input.movingTimeSeconds < 30 * 60) limitations.push("The activity was shorter than the standard 30-minute field-test protocol.");
+  if (input.movingTimeSeconds < 30 * 60)
+    limitations.push("The activity was shorter than the standard 30-minute field-test protocol.");
   if (!markedFieldTest) limitations.push("The activity was not explicitly recorded as a threshold field test.");
   if (best.powerVariationPercent > 10) limitations.push("Power varied more than a tightly controlled trainer test.");
 

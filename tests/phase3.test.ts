@@ -2,8 +2,23 @@ import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
 import test from "node:test";
 import { derivePowerDuration, deriveStreamMetrics, type ActivitySample } from "../lib/activity-parser.ts";
-import { buildCyclingVo2Trend, buildPowerRecordHistory, buildWeeklyPlan, estimateCyclingVo2Max, predictFtp, projectFtpGoal, recommendWorkout } from "../lib/phase3.ts";
-import { estimateZwiftRouteTime, recommendZwiftRoutes, ROUTE_TIME_WINDOWS, ZWIFT_ROUTE_CATALOG, ZWIFT_ROUTE_COUNT, ZWIFT_WORLDS } from "../lib/zwift-routes.ts";
+import {
+  buildCyclingVo2Trend,
+  buildPowerRecordHistory,
+  buildWeeklyPlan,
+  estimateCyclingVo2Max,
+  predictFtp,
+  projectFtpGoal,
+  recommendWorkout,
+} from "../lib/phase3.ts";
+import {
+  estimateZwiftRouteTime,
+  recommendZwiftRoutes,
+  ROUTE_TIME_WINDOWS,
+  ZWIFT_ROUTE_CATALOG,
+  ZWIFT_ROUTE_COUNT,
+  ZWIFT_WORLDS,
+} from "../lib/zwift-routes.ts";
 import { fallbackGuestWorlds, parseGuestWorldsFromSchedule } from "../lib/zwift-world-rotation.ts";
 
 test("derives rolling power evidence from timestamped samples", () => {
@@ -36,18 +51,26 @@ test("power-duration uses elapsed time for irregular samples", () => {
 });
 
 test("power-duration rejects pauses and trainer dropouts", () => {
-  const block = (startSecond: number) => Array.from({ length: 241 }, (_, offset) => ({
-    time: (startSecond + offset) * 1000,
-    power: 400,
-    heartRate: null,
-    cadence: null,
-    distance: null,
-    elevation: null,
-    latitude: null,
-    longitude: null,
-  } satisfies ActivitySample));
+  const block = (startSecond: number) =>
+    Array.from(
+      { length: 241 },
+      (_, offset) =>
+        ({
+          time: (startSecond + offset) * 1000,
+          power: 400,
+          heartRate: null,
+          cadence: null,
+          distance: null,
+          elevation: null,
+          latitude: null,
+          longitude: null,
+        }) satisfies ActivitySample,
+    );
   const bests = derivePowerDuration([...block(0), ...block(600)]);
-  assert.equal(bests.some((best) => best.durationSeconds === 300), false);
+  assert.equal(
+    bests.some((best) => best.durationSeconds === 300),
+    false,
+  );
   assert.equal(bests.find((best) => best.durationSeconds === 120)?.bestPowerWatts, 400);
 });
 
@@ -85,12 +108,39 @@ test("power-duration includes ten, fifteen, and ninety minute targets", () => {
 });
 
 test("builds all-time, recent, and previous power records with a PR timeline", () => {
-  const history = buildPowerRecordHistory([
-    { rideId: "a", rideName: "Baseline", startedAt: "2026-01-01T12:00:00Z", durationSeconds: 300, bestPowerWatts: 200 },
-    { rideId: "b", rideName: "January build", startedAt: "2026-01-10T12:00:00Z", durationSeconds: 300, bestPowerWatts: 210 },
-    { rideId: "c", rideName: "Not a record", startedAt: "2026-02-01T12:00:00Z", durationSeconds: 300, bestPowerWatts: 205 },
-    { rideId: "d", rideName: "April peak", startedAt: "2026-04-01T12:00:00Z", durationSeconds: 300, bestPowerWatts: 220 },
-  ], Date.parse("2026-04-10T12:00:00Z"));
+  const history = buildPowerRecordHistory(
+    [
+      {
+        rideId: "a",
+        rideName: "Baseline",
+        startedAt: "2026-01-01T12:00:00Z",
+        durationSeconds: 300,
+        bestPowerWatts: 200,
+      },
+      {
+        rideId: "b",
+        rideName: "January build",
+        startedAt: "2026-01-10T12:00:00Z",
+        durationSeconds: 300,
+        bestPowerWatts: 210,
+      },
+      {
+        rideId: "c",
+        rideName: "Not a record",
+        startedAt: "2026-02-01T12:00:00Z",
+        durationSeconds: 300,
+        bestPowerWatts: 205,
+      },
+      {
+        rideId: "d",
+        rideName: "April peak",
+        startedAt: "2026-04-01T12:00:00Z",
+        durationSeconds: 300,
+        bestPowerWatts: 220,
+      },
+    ],
+    Date.parse("2026-04-10T12:00:00Z"),
+  );
   const fiveMinute = history.records.find((record) => record.durationSeconds === 300)!;
   assert.equal(fiveMinute.allTime.rideName, "April peak");
   assert.equal(fiveMinute.previousRecord?.bestPowerWatts, 210);
@@ -186,11 +236,14 @@ test("requires enough paired intervals for durability", () => {
 });
 
 test("FTP prediction returns a range and evidence rather than false precision", () => {
-  const prediction = predictFtp([
-    { durationSeconds: 1200, bestPowerWatts: 176 },
-    { durationSeconds: 1800, bestPowerWatts: 171 },
-    { durationSeconds: 3600, bestPowerWatts: 164 },
-  ], 165);
+  const prediction = predictFtp(
+    [
+      { durationSeconds: 1200, bestPowerWatts: 176 },
+      { durationSeconds: 1800, bestPowerWatts: 171 },
+      { durationSeconds: 3600, bestPowerWatts: 164 },
+    ],
+    165,
+  );
   assert.equal(prediction.confidence, "high");
   assert.ok(prediction.minimumWatts! < prediction.maximumWatts!);
   assert.ok(prediction.signals.some((signal) => signal.includes("20m best")));
@@ -202,12 +255,15 @@ test("estimates cycling VO2 max from five-minute relative power", () => {
 });
 
 test("tracks VO2 improvement using comparable rolling 90-day peaks", () => {
-  const trend = buildCyclingVo2Trend([
-    { startedAt: "2026-01-01T12:00:00Z", fiveMinutePowerWatts: 190, weightKg: 100 },
-    { startedAt: "2026-02-01T12:00:00Z", fiveMinutePowerWatts: 195, weightKg: 100 },
-    { startedAt: "2026-04-15T12:00:00Z", fiveMinutePowerWatts: 215, weightKg: 98 },
-    { startedAt: "2026-05-15T12:00:00Z", fiveMinutePowerWatts: 220, weightKg: 98 },
-  ], 180);
+  const trend = buildCyclingVo2Trend(
+    [
+      { startedAt: "2026-01-01T12:00:00Z", fiveMinutePowerWatts: 190, weightKg: 100 },
+      { startedAt: "2026-02-01T12:00:00Z", fiveMinutePowerWatts: 195, weightKg: 100 },
+      { startedAt: "2026-04-15T12:00:00Z", fiveMinutePowerWatts: 215, weightKg: 98 },
+      { startedAt: "2026-05-15T12:00:00Z", fiveMinutePowerWatts: 220, weightKg: 98 },
+    ],
+    180,
+  );
   assert.equal(trend.status, "trend_ready");
   assert.equal(trend.estimateMlKgMin, 36.5);
   assert.ok(trend.changePercent! > 0);
@@ -233,16 +289,28 @@ test("pain concerns make workout guidance and the generated week appropriately c
 test("weekly plan starts today and advances through real calendar dates", () => {
   const input = { readinessScore: 80, painConcernSeverity: 0, acuteChronicRatio: 1, recentHardSessions: 0 };
   const plan = buildWeeklyPlan(input, "2026-08-08");
-  assert.deepEqual(plan.map((day) => day.day), ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"]);
-  assert.deepEqual(plan.map((day) => day.dateIso), ["2026-08-08", "2026-08-09", "2026-08-10", "2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14"]);
+  assert.deepEqual(
+    plan.map((day) => day.day),
+    ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"],
+  );
+  assert.deepEqual(
+    plan.map((day) => day.dateIso),
+    ["2026-08-08", "2026-08-09", "2026-08-10", "2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14"],
+  );
   assert.equal(plan[0].session, recommendWorkout(input).primary);
 });
 
 test("Zwift route suite uses the requested time windows and FTP-based targets", () => {
   const suite = recommendZwiftRoutes("tempo", 165, 275 / 2.2046226218);
-  assert.deepEqual(suite.map((suggestion) => suggestion.commitment), [30, 60, 90]);
+  assert.deepEqual(
+    suite.map((suggestion) => suggestion.commitment),
+    [30, 60, 90],
+  );
   assert.equal(new Set(suite.map((suggestion) => suggestion.route.id)).size, 3);
-  assert.deepEqual(suite.map((suggestion) => suggestion.targetWatts), ["125–145 W", "125–145 W", "125–145 W"]);
+  assert.deepEqual(
+    suite.map((suggestion) => suggestion.targetWatts),
+    ["125–145 W", "125–145 W", "125–145 W"],
+  );
   assert.equal(suite.find((suggestion) => suggestion.recommended)?.commitment, 60);
   assert.ok(suite.every((suggestion) => suggestion.focus === "Tempo exploration"));
   assert.ok(suite.every((suggestion) => suggestion.rideCue.includes("comfortably strong tempo stretches")));
@@ -250,10 +318,13 @@ test("Zwift route suite uses the requested time windows and FTP-based targets", 
   assert.ok(suite.every((suggestion) => suggestion.encouragement.includes("not an assignment")));
   assert.ok(suite.every((suggestion) => suggestion.timingCue.includes("125–145 W")));
   assert.equal(ZWIFT_ROUTE_COUNT, 75);
-  assert.ok(suite.every((suggestion) => (
-    suggestion.estimatedMinutes >= ROUTE_TIME_WINDOWS[suggestion.commitment].minimumMinutes
-      && suggestion.estimatedMinutes <= ROUTE_TIME_WINDOWS[suggestion.commitment].maximumMinutes
-  )));
+  assert.ok(
+    suite.every(
+      (suggestion) =>
+        suggestion.estimatedMinutes >= ROUTE_TIME_WINDOWS[suggestion.commitment].minimumMinutes &&
+        suggestion.estimatedMinutes <= ROUTE_TIME_WINDOWS[suggestion.commitment].maximumMinutes,
+    ),
+  );
 });
 
 test("Zwift route timing uses the suggested mode's FTP range", () => {
@@ -299,9 +370,9 @@ test("shuffling avoids recent routes while exposing the full world catalog", () 
 });
 
 test("every curated route has an official map asset", async () => {
-  await Promise.all(ZWIFT_ROUTE_CATALOG.map((route) => (
-    access(new URL(`../public/zwift-routes/${route.id}.png`, import.meta.url))
-  )));
+  await Promise.all(
+    ZWIFT_ROUTE_CATALOG.map((route) => access(new URL(`../public/zwift-routes/${route.id}.png`, import.meta.url))),
+  );
 });
 
 test("parses the guest worlds for a calendar day", () => {
@@ -326,5 +397,7 @@ test("rest guardrail pauses every route choice", () => {
 
 test("Zwift route suite uses personalized LTHR cues when configured", () => {
   const suite = recommendZwiftRoutes("endurance", 165, 275 / 2.2046226218, undefined, 0, [], 150);
-  assert.ok(suite.every((suggestion) => suggestion.heartRateCue === "Mostly Z2 · 122–134 bpm · brief Z3 hills are fine"));
+  assert.ok(
+    suite.every((suggestion) => suggestion.heartRateCue === "Mostly Z2 · 122–134 bpm · brief Z3 hills are fine"),
+  );
 });

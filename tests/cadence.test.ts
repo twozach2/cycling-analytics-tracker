@@ -44,9 +44,18 @@ test("cadence overview includes every ride with streams and separates cohorts", 
   ]);
 
   assert.equal(overview.available.length, 3);
-  assert.deepEqual(overview.recent.map((entry) => entry.id), ["ride-1", "ride-2", "ride-3"]);
-  assert.deepEqual(overview.environments.map((entry) => entry.label), ["Virtual / Indoor", "Outdoor"]);
-  assert.deepEqual(overview.trainingTypes.map((entry) => entry.label), ["Zone 2", "Tempo"]);
+  assert.deepEqual(
+    overview.recent.map((entry) => entry.id),
+    ["ride-1", "ride-2", "ride-3"],
+  );
+  assert.deepEqual(
+    overview.environments.map((entry) => entry.label),
+    ["Virtual / Indoor", "Outdoor"],
+  );
+  assert.deepEqual(
+    overview.trainingTypes.map((entry) => entry.label),
+    ["Zone 2", "Tempo"],
+  );
 
   const virtual = overview.environments[0];
   assert.equal(virtual.rideCount, 2);
@@ -56,12 +65,18 @@ test("cadence overview includes every ride with streams and separates cohorts", 
 });
 
 test("cadence recency limit affects only the trend, not cohort evidence", () => {
-  const overview = buildCadenceOverview([
-    ride({ id: "ride-1", date: "2026-08-01" }),
-    ride({ id: "ride-2", date: "2026-08-02" }),
-    ride({ id: "ride-3", date: "2026-08-03" }),
-  ], 2);
+  const overview = buildCadenceOverview(
+    [
+      ride({ id: "ride-1", date: "2026-08-01" }),
+      ride({ id: "ride-2", date: "2026-08-02" }),
+      ride({ id: "ride-3", date: "2026-08-03" }),
+    ],
+    2,
+  );
 
-  assert.deepEqual(overview.recent.map((entry) => entry.id), ["ride-2", "ride-3"]);
+  assert.deepEqual(
+    overview.recent.map((entry) => entry.id),
+    ["ride-2", "ride-3"],
+  );
   assert.equal(overview.environments[0].rideCount, 3);
 });

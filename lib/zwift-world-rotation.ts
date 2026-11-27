@@ -1,6 +1,6 @@
 import { ZWIFT_WORLDS, type ZwiftWorld } from "./zwift-routes.ts";
 
-export const ZWIFT_ROTATION_SOURCE_URL = "https://zwiftinsider.com/schedule/";
+const ZWIFT_ROTATION_SOURCE_URL = "https://zwiftinsider.com/schedule/";
 
 export type ZwiftRotation = {
   date: string;
@@ -16,10 +16,14 @@ export type EasternDateParts = {
   day: number;
 };
 
+function easternDateKey(date: EasternDateParts): string {
+  return `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+}
+
 const monthSlugs = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const knownWorlds = new Set<string>(ZWIFT_WORLDS);
 
-export function getEasternDateParts(date: Date): EasternDateParts {
+function getEasternDateParts(date: Date): EasternDateParts {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
     year: "numeric",
@@ -66,13 +70,25 @@ export function fallbackGuestWorlds(date: EasternDateParts): ZwiftWorld[] {
   return ["Makuri Islands", "Scotland"];
 }
 
-export async function getActiveZwiftWorlds(
-  now = new Date(),
-  fetcher: typeof fetch = fetch,
-): Promise<ZwiftRotation> {
+export function fallbackRotation(now = new Date()): ZwiftRotation {
   const date = getEasternDateParts(now);
-  const dateKey = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
-  const sourceUrl = `${ZWIFT_ROTATION_SOURCE_URL}?grid-list-toggle=grid&month=${monthSlugs[date.month - 1]}&yr=${date.year}`;
+  return {
+    date: easternDateKey(date),
+    availableWorlds: ["Watopia", ...fallbackGuestWorlds(date)],
+    status: "fallback",
+    source: "Zwift Insider world calendar",
+    sourceUrl: rotationSourceUrl(date),
+  };
+}
+
+function rotationSourceUrl(date: EasternDateParts): string {
+  return `${ZWIFT_ROTATION_SOURCE_URL}?grid-list-toggle=grid&month=${monthSlugs[date.month - 1]}&yr=${date.year}`;
+}
+
+export async function getActiveZwiftWorlds(now = new Date(), fetcher: typeof fetch = fetch): Promise<ZwiftRotation> {
+  const date = getEasternDateParts(now);
+  const dateKey = easternDateKey(date);
+  const sourceUrl = rotationSourceUrl(date);
 
   try {
     const response = await fetcher(sourceUrl, {
@@ -90,12 +106,6 @@ export async function getActiveZwiftWorlds(
       sourceUrl,
     };
   } catch {
-    return {
-      date: dateKey,
-      availableWorlds: ["Watopia", ...fallbackGuestWorlds(date)],
-      status: "fallback",
-      source: "Zwift Insider world calendar",
-      sourceUrl,
-    };
+    return fallbackRotation(now);
   }
 }

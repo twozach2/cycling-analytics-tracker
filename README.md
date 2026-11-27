@@ -91,6 +91,21 @@ Set `CYCLING_DATA_DIR` to use another directory. This is especially useful for d
 ```bash
 npm run lint
 npm test
+npm run check:coverage
+```
+
+Additional quality gates (also enforced in CI by `.github/workflows/ci.yml`):
+
+```bash
+npm run format:check
+npm run check:knip
+npm run check:duplicates
+npm run check:boundaries
+npm run check:files
+npm run check:todo
+npm run check:agents-md
+npm run check:api-docs
+npm run analyze:bundle
 ```
 
 After changing `db/schema.ts`, generate and review a migration:
@@ -98,6 +113,19 @@ After changing `db/schema.ts`, generate and review a migration:
 ```bash
 npm run db:generate
 ```
+
+Formatting is enforced by Prettier and a husky pre-commit hook (lint-staged). Technical-debt markers must link an issue, e.g. `TODO(#123)`. See `AGENTS.md` for the full agent-facing guide (conventions, budgets, and architecture boundaries).
+
+## Operability
+
+The local service exposes diagnostics alongside the app:
+
+- `GET /api/health` - liveness probe.
+- `GET /api/metrics` - Prometheus metrics (requests, latency, errors, feature usage, circuit-breaker state).
+- `GET /api/debug/errors` - captured server errors with request IDs and breadcrumbs.
+- `GET /api/alerts` - active alerts; escalation to Slack or GitHub issues via `CYCLING_ALERT_*` variables (see `.env.example`).
+
+Logs are structured JSON lines with sensitive fields redacted (`CYCLING_LOG_LEVEL` controls verbosity). Incident playbooks live in `docs/runbooks.md`, and the API contract is documented in `openapi.yaml` with a generated surface summary in `docs/api.md`.
 
 Phase 3 adds the Electron window, startup lifecycle, and OS-encrypted secret storage. Phase 4 adds cross-platform packaging and a signing-ready release workflow.
 

@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app";
 import { closeDb, getDb } from "./platform/db";
 import { loadEnvironmentFiles } from "./platform/load-environment";
+import { logger } from "./platform/logger";
 
 loadEnvironmentFiles();
 
@@ -21,12 +22,13 @@ const isEntryPoint = entryPath === fileURLToPath(import.meta.url);
 if (isEntryPoint) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
   const server = startServer(port);
-  console.log(`Cycling Analytics is available at http://${DEFAULT_HOST}:${port}`);
+  logger.info("Cycling Analytics is available", { url: `http://${DEFAULT_HOST}:${port}` });
 
-  const shutdown = () => server.close(() => {
-    closeDb();
-    process.exit(0);
-  });
+  const shutdown = () =>
+    server.close(() => {
+      closeDb();
+      process.exit(0);
+    });
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
 }

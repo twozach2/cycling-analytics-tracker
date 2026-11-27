@@ -1,0 +1,21 @@
+{
+  "min-tokens": 75,
+  "min-lines": 8,
+  "threshold": 2,
+  "reporters": ["consoleFull"],
+  "output": "./reports/jscpd",
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/dist-electron/**",
+    "**/dist-installers/**",
+    "**/drizzle/**",
+    "**/examples/**",
+    "**/coverage/**",
+    "**/*.sql",
+    "**/package-lock.json"
+  ],
+  "formats": ["typescript", "tsx", "javascript", "css"],
+  "absolute": false,
+  "gitignore": true
+}

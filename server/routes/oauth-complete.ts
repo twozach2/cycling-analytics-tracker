@@ -1,11 +1,32 @@
 const RESULTS = {
-  "strava-connected": ["Strava connected", "Your Strava account is connected. You can close this tab and return to Cycling Analytics."],
-  "strava-denied": ["Connection cancelled", "Strava access was not granted. You can close this tab and try again from Cycling Analytics."],
-  "strava-invalid": ["Connection could not be verified", "The callback was incomplete. Close this tab and try connecting again."],
-  "strava-scope": ["Activity permission required", "Cycling Analytics needs permission to read activities. Close this tab and reconnect with activity access."],
-  "strava-expired": ["Connection expired", "The authorization attempt took too long. Close this tab and start again from Cycling Analytics."],
-  "strava-setup": ["Strava setup incomplete", "The local Strava application credentials are missing. Return to Cycling Analytics and save them first."],
-  "strava-failed": ["Strava connection failed", "Strava could not complete the connection. Close this tab and try again."],
+  "strava-connected": [
+    "Strava connected",
+    "Your Strava account is connected. You can close this tab and return to Cycling Analytics.",
+  ],
+  "strava-denied": [
+    "Connection cancelled",
+    "Strava access was not granted. You can close this tab and try again from Cycling Analytics.",
+  ],
+  "strava-invalid": [
+    "Connection could not be verified",
+    "The callback was incomplete. Close this tab and try connecting again.",
+  ],
+  "strava-scope": [
+    "Activity permission required",
+    "Cycling Analytics needs permission to read activities. Close this tab and reconnect with activity access.",
+  ],
+  "strava-expired": [
+    "Connection expired",
+    "The authorization attempt took too long. Close this tab and start again from Cycling Analytics.",
+  ],
+  "strava-setup": [
+    "Strava setup incomplete",
+    "The local Strava application credentials are missing. Return to Cycling Analytics and save them first.",
+  ],
+  "strava-failed": [
+    "Strava connection failed",
+    "Strava could not complete the connection. Close this tab and try again.",
+  ],
 } as const;
 
 export function GET(request: Request) {

@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["electron/main.ts", "scripts/**/*.{ts,mjs}", "tests/**/*.{test,check}.{ts,mjs}", "index.html"],
+  "project": ["{app,db,electron,lib,server,src,scripts}/**/*.{ts,tsx,mjs}"],
+  "ignoreBinaries": ["xdg-open", "taskkill.exe"]
+}

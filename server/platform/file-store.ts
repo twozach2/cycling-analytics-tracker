@@ -22,10 +22,7 @@ class LocalStoredObject {
   }
 
   async arrayBuffer() {
-    return this.bytes.buffer.slice(
-      this.bytes.byteOffset,
-      this.bytes.byteOffset + this.bytes.byteLength,
-    );
+    return this.bytes.buffer.slice(this.bytes.byteOffset, this.bytes.byteOffset + this.bytes.byteLength);
   }
 }
 
@@ -35,11 +32,12 @@ export class LocalFileStore {
     const target = safePath(key);
     await mkdir(path.dirname(target), { recursive: true });
     const temporary = `${target}.${crypto.randomUUID()}.tmp`;
-    const bytes = typeof value === "string"
-      ? Buffer.from(value)
-      : value instanceof ArrayBuffer
+    const bytes =
+      typeof value === "string"
         ? Buffer.from(value)
-        : Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+        : value instanceof ArrayBuffer
+          ? Buffer.from(value)
+          : Buffer.from(value.buffer, value.byteOffset, value.byteLength);
     await writeFile(temporary, bytes);
     await rename(temporary, target);
   }

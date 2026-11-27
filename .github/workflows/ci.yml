@@ -1,0 +1,106 @@
+name: Quality and tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, format, and static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run check:boundaries
+      - run: npm run check:knip
+      - run: npm run check:duplicates
+      - run: npm run check:files
+      - run: npm run check:todo
+      - run: npm run check:agents-md
+      - run: npm run check:api-docs
+      - run: npm run check:docs-stale
+
+  test:
+    name: Tests with coverage gate
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:coverage
+      - name: Test timing report
+        run: npm run test:timed
+      - name: Upload test timing report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-timing
+          path: reports/test-timing.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Bundle size budget
+        run: npm run analyze:bundle
+
+  dast:
+    name: Dynamic security scan
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Security test suite against a running instance
+        run: node --import tsx --test tests/security-scan.test.ts
+      - name: Nuclei scan against the running service
+        continue-on-error: true
+        run: |
+          npm start &
+          for attempt in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8722/api/health && break
+            sleep 1
+          done
+          docker run --add-host=host.docker.internal:host-gateway -v "$PWD/reports/nuclei:/nuclei" \
+            projectdiscovery/nuclei:latest -u http://host.docker.internal:8722 \
+            -severity medium,high,critical -no-mhe -duc -j -o /nuclei/report.jsonl
+      - name: Fail on high or critical findings
+        run: |
+          if [ -f reports/nuclei/report.jsonl ] && grep -qE '"severity":\s*"(high|critical)"' reports/nuclei/report.jsonl; then
+            echo "Nuclei reported high or critical findings:" >&2
+            cat reports/nuclei/report.jsonl >&2
+            exit 1
+          fi
+          echo "No high or critical nuclei findings."
+      - name: Upload scan report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dast-report
+          path: reports/nuclei/
+          if-no-files-found: ignore
+          retention-days: 14

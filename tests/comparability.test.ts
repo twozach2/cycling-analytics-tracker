@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildComparableRouteCohorts, buildZone2BenchmarkCohort, evaluateZone2Benchmark, type ComparableRouteRide, type Zone2BenchmarkRide } from "../lib/comparability.ts";
+import {
+  buildComparableRouteCohorts,
+  buildZone2BenchmarkCohort,
+  evaluateZone2Benchmark,
+  type ComparableRouteRide,
+  type Zone2BenchmarkRide,
+} from "../lib/comparability.ts";
 
 const routeRide = (overrides: Partial<ComparableRouteRide> = {}): ComparableRouteRide => ({
   id: "route-1",
@@ -50,7 +56,9 @@ test("route cohorts surface same-route repeats while downgrading mixed training 
   assert.equal(result.cohorts[0].confidence, "moderate");
   assert.match(result.cohorts[0].reasons.join(" "), /training stimuli differ.*descriptive only/i);
   assert.ok(!result.excluded.some((entry) => entry.rideId === "tempo"));
-  assert.ok(result.excluded.some((entry) => entry.rideId === "group" && /not treated as repeatable/.test(entry.reason)));
+  assert.ok(
+    result.excluded.some((entry) => entry.rideId === "group" && /not treated as repeatable/.test(entry.reason)),
+  );
   assert.ok(result.excluded.some((entry) => entry.rideId === "long" && /within 8%/.test(entry.reason)));
   assert.ok(result.excluded.some((entry) => entry.rideId === "no-hr" && /power and heart rate/.test(entry.reason)));
 });
@@ -70,14 +78,16 @@ test("controlled Zone 2 benchmark eligibility enforces the complete protocol", (
   assert.equal(eligible.confidence, "high");
   assert.match(eligible.reasons.join(" "), /IF 0\.67.*VI 1\.03/);
 
-  const failures = evaluateZone2Benchmark(benchmarkRide({
-    movingTimeSeconds: 45 * 60,
-    intensityFactor: 0.8,
-    variabilityIndex: 1.08,
-    stoppedPercent: 4,
-    averageCadence: 75,
-    decouplingEligible: false,
-  }));
+  const failures = evaluateZone2Benchmark(
+    benchmarkRide({
+      movingTimeSeconds: 45 * 60,
+      intensityFactor: 0.8,
+      variabilityIndex: 1.08,
+      stoppedPercent: 4,
+      averageCadence: 75,
+      decouplingEligible: false,
+    }),
+  );
   assert.equal(failures.eligible, false);
   assert.ok(failures.failures.some((reason) => /50 and 70 minutes/.test(reason)));
   assert.ok(failures.failures.some((reason) => /0\.60 and 0\.75/.test(reason)));
@@ -99,7 +109,10 @@ test("benchmark trends require three rides in one environment and a narrow IF co
   assert.equal(cohort.trendReady, true);
   assert.equal(cohort.confidence, "high");
   assert.equal(cohort.environment, "virtual");
-  assert.deepEqual(cohort.rides.map((ride) => ride.id), ["b3", "b2", "b1"]);
+  assert.deepEqual(
+    cohort.rides.map((ride) => ride.id),
+    ["b3", "b2", "b1"],
+  );
   assert.ok(cohort.excluded.some((entry) => entry.rideId === "outdoor"));
   assert.ok(cohort.excluded.some((entry) => entry.rideId === "hard"));
 });

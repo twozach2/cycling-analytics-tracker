@@ -14,11 +14,19 @@ import * as ridesRoute from "../app/api/rides/route";
 import * as zwiftWorldsRoute from "../app/api/zwift/worlds/route";
 import * as stravaSettingsRoute from "./routes/strava-settings";
 import * as oauthCompleteRoute from "./routes/oauth-complete";
+import { activeAlerts, evaluateAlerts } from "./platform/alerts";
+import { captureError, recentBreadcrumbs, recentErrors } from "./platform/error-tracker";
+import { createLogger, scrubUrl } from "./platform/logger";
+import { recordServerError, renderPrometheus } from "./platform/metrics";
+import { normalizeRoute, requestContext, requestIdFor } from "./platform/request-context";
+import { usageSnapshot } from "./platform/usage";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const webRoot = process.env.CYCLING_WEB_DIR?.trim()
   ? path.resolve(process.env.CYCLING_WEB_DIR)
   : path.join(projectRoot, "dist");
+
+const log = createLogger({ component: "server" });
 
 type RequestHandler = (request: Request) => Response | Promise<Response>;
 
@@ -28,6 +36,16 @@ function handle(handler: RequestHandler) {
 
 export function createApp() {
   const app = new Hono();
+
+  app.use("*", requestContext);
+
+  // Baseline security headers on every response, including the static SPA shell.
+  app.use("*", async (context, next) => {
+    await next();
+    context.res.headers.set("x-content-type-options", "nosniff");
+    context.res.headers.set("referrer-policy", "no-referrer");
+    context.res.headers.set("x-frame-options", "DENY");
+  });
 
   app.get("/api/health", (context) => context.json({ status: "ok", mode: "local" }));
   app.get("/api/rides", handle(ridesRoute.GET));
@@ -48,6 +66,17 @@ export function createApp() {
   app.delete("/api/settings/strava", handle(stravaSettingsRoute.DELETE));
   app.get("/oauth/strava/complete", handle(oauthCompleteRoute.GET));
 
+  app.get("/api/metrics", (context) =>
+    context.text(renderPrometheus(usageSnapshot()), 200, {
+      "content-type": "text/plain; version=0.0.4; charset=utf-8",
+    }),
+  );
+  app.get("/api/debug/errors", (context) => context.json({ errors: recentErrors(), breadcrumbs: recentBreadcrumbs() }));
+  app.get("/api/alerts", (context) => {
+    void evaluateAlerts().catch(() => undefined);
+    return context.json({ active: activeAlerts() });
+  });
+
   app.use("*", serveStatic({ root: webRoot }));
   app.get("*", async (context) => {
     const html = await readFile(path.join(webRoot, "index.html"), "utf8");
@@ -55,7 +84,20 @@ export function createApp() {
   });
 
   app.onError((error, context) => {
-    console.error(error);
+    const route = normalizeRoute(new URL(context.req.raw.url).pathname);
+    const requestId = requestIdFor(context);
+    captureError({ error, requestId, route });
+    recordServerError(route);
+    log.error("request failed", {
+      requestId,
+      method: context.req.method,
+      route,
+      url: scrubUrl(context.req.raw.url),
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorMessage: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? (error.stack ?? null) : null,
+    });
+    void evaluateAlerts().catch(() => undefined);
     return context.json({ error: "The local service could not complete that request." }, 500);
   });
 

@@ -1,4 +1,10 @@
-import { buildComparableRouteCohorts, buildZone2BenchmarkCohort, COMPARABILITY_VERSION, evaluateZone2Benchmark, ZONE2_BENCHMARK_VERSION } from "./comparability";
+import {
+  buildComparableRouteCohorts,
+  buildZone2BenchmarkCohort,
+  COMPARABILITY_VERSION,
+  evaluateZone2Benchmark,
+  ZONE2_BENCHMARK_VERSION,
+} from "./comparability";
 import type { CoachReport } from "./coach";
 import type { RideDataQuality } from "./data-quality";
 import type { HeartRateZoneDistribution } from "./heart-rate";
@@ -59,25 +65,120 @@ export type MethodDefinition = {
 };
 
 export const METHOD_DEFINITIONS: readonly MethodDefinition[] = [
-  { id: "01", title: "Power / HR ratio", formula: "average power ÷ average heart rate", note: "Contextual efficiency signal for comparable steady rides." },
-  { id: "02", title: "Intensity factor", formula: "normalized power ÷ FTP at ride date", note: "Every ride keeps its own FTP snapshot; changing today's FTP does not rewrite historical IF or load." },
-  { id: "03", title: "Training load", formula: "hours × intensity² × 100", note: "A transparent TSS-like load, not a licensed physiological diagnosis." },
-  { id: "04", title: "Aerobic decoupling", formula: "median central-interval efficiency · first half vs second half", note: "Ten equal-duration intervals are formed, with warm-up and cooldown edge buckets excluded. Duration confidence is tiered: under 30 minutes is withheld, 30-44 is low/provisional, 45-59 is moderate, and 60+ is high. VI ≤1.08, ≤5% stopped time, a non-workout effort, sufficient paired power/HR samples, and no outsized warm-up signal are still required." },
-  { id: "05", title: "Load ratio", formula: "7-day load ÷ 28-day weekly average", note: "A review signal for abrupt changes, never an exact injury threshold." },
-  { id: "06", title: "Readiness", formula: "recovery time + load + check-in + optional resting-HR trend", note: "A weighted, explainable score with visible components, assumptions, and confidence. Elevated resting HR adjusts conservatively; pain and illness remain safety overrides." },
-  { id: "07", title: "FTP prediction", formula: "20–60 min best power × duration factor", note: "A conservative range from recorded efforts, with confidence tied to available evidence." },
-  { id: "08", title: "Goal scenarios", formula: "watts remaining ÷ monthly scenario", note: "Multiple clearly labeled estimates; never a promised achievement date." },
-  { id: "09", title: "Zwift route time", formula: "rider power vs gravity + rolling resistance + aerodynamic drag", note: "A planning range from rider weight, sustainable W/kg, route distance, and total climbing; drafting and exact gradient profiles can change the result." },
-  { id: "10", title: "Estimated cycling VO₂ max", formula: "16.6 + 8.87 × five-minute W/kg", note: "A rolling 90-day power-based trend proxy. It assumes the five-minute effort was maximal and is not a laboratory measurement or diagnosis." },
-  { id: "11", title: "Ride classification", formula: "explicit intent + provider subtype + FTP-based IF bands", note: "Training stimulus is stored separately from benchmark, workout, race, or group context. Ambiguous summary-only classifications stay conservative, carry confidence and evidence, and never overwrite manual corrections." },
-  { id: "12", title: "Comparable ride cohorts", formula: "route + environment + context + distance tolerance + complete power/HR", note: "Route changes are shown only inside matched cohorts. Distance must be within 8%; a different training stimulus remains descriptive and caps confidence at moderate. Race, group, and structured-workout contexts are excluded. Unobserved outdoor conditions also cap confidence at moderate." },
-  { id: "13", title: "Controlled Zone 2 benchmark", formula: "50-70 min + IF 0.60-0.75 + VI <= 1.05 + stopped time <= 2% + cadence 80-95 rpm + paired streams", note: "Each ride must pass the full protocol. Comparisons stay in one environment and a narrow IF cohort; a trend is withheld until at least three eligible rides exist." },
-  { id: "14", title: "Cadence distribution", formula: "positive cadence samples grouped by band; cohort medians use one result per ride", note: "Cadence is calculated for every ride with a detailed stream. Zero-rpm coasting is excluded; target and endurance bands overlap and are not expected to total 100%. Cross-ride summaries stay separated by environment and training type." },
-  { id: "15", title: "Data quality and provenance", formula: "per-signal record counts + source metadata + metric basis", note: "Each signal reports the records actually received, a summary-only value, or unavailable data. The app does not copy the timeline total across signals or invent sample coverage." },
-  { id: "16", title: "Coach Mode", formula: "readiness + safety guardrails + workload + evidence quality + mature trends + personal baselines", note: "Recommendations expose supporting and cautionary evidence, carry confidence, withhold training advice for substantial pain or illness, and label future days as conditional." },
-  { id: "17", title: "Heart-rate zones", formula: "recorded heart-rate samples ÷ rider LTHR", note: "Five non-overlapping LTHR bands are calculated only when the rider saves a tested or carefully observed threshold. Per-ride and weekly distributions are descriptive, not pass/fail scores." },
-  { id: "18", title: "Resting-HR trend", formula: "today resting HR − median of up to 7 prior daily readings", note: "At least three prior readings are required. A meaningfully elevated value lowers readiness conservatively; normal or lower values do not add bonus readiness." },
-  { id: "19", title: "LTHR candidate review", formula: "best qualifying 20-minute threshold-like window from aligned power + heart-rate streams", note: "Candidates require at least 95% sample coverage, 90-115% of ride-day FTP, limited coasting and power variation, and a stable heart-rate response. High confidence additionally requires a 30-minute activity explicitly recorded as a field test. Every estimate shows its evidence and limitations and never overwrites the rider profile without confirmation." },
+  {
+    id: "01",
+    title: "Power / HR ratio",
+    formula: "average power ÷ average heart rate",
+    note: "Contextual efficiency signal for comparable steady rides.",
+  },
+  {
+    id: "02",
+    title: "Intensity factor",
+    formula: "normalized power ÷ FTP at ride date",
+    note: "Every ride keeps its own FTP snapshot; changing today's FTP does not rewrite historical IF or load.",
+  },
+  {
+    id: "03",
+    title: "Training load",
+    formula: "hours × intensity² × 100",
+    note: "A transparent TSS-like load, not a licensed physiological diagnosis.",
+  },
+  {
+    id: "04",
+    title: "Aerobic decoupling",
+    formula: "median central-interval efficiency · first half vs second half",
+    note: "Ten equal-duration intervals are formed, with warm-up and cooldown edge buckets excluded. Duration confidence is tiered: under 30 minutes is withheld, 30-44 is low/provisional, 45-59 is moderate, and 60+ is high. VI ≤1.08, ≤5% stopped time, a non-workout effort, sufficient paired power/HR samples, and no outsized warm-up signal are still required.",
+  },
+  {
+    id: "05",
+    title: "Load ratio",
+    formula: "7-day load ÷ 28-day weekly average",
+    note: "A review signal for abrupt changes, never an exact injury threshold.",
+  },
+  {
+    id: "06",
+    title: "Readiness",
+    formula: "recovery time + load + check-in + optional resting-HR trend",
+    note: "A weighted, explainable score with visible components, assumptions, and confidence. Elevated resting HR adjusts conservatively; pain and illness remain safety overrides.",
+  },
+  {
+    id: "07",
+    title: "FTP prediction",
+    formula: "20–60 min best power × duration factor",
+    note: "A conservative range from recorded efforts, with confidence tied to available evidence.",
+  },
+  {
+    id: "08",
+    title: "Goal scenarios",
+    formula: "watts remaining ÷ monthly scenario",
+    note: "Multiple clearly labeled estimates; never a promised achievement date.",
+  },
+  {
+    id: "09",
+    title: "Zwift route time",
+    formula: "rider power vs gravity + rolling resistance + aerodynamic drag",
+    note: "A planning range from rider weight, sustainable W/kg, route distance, and total climbing; drafting and exact gradient profiles can change the result.",
+  },
+  {
+    id: "10",
+    title: "Estimated cycling VO₂ max",
+    formula: "16.6 + 8.87 × five-minute W/kg",
+    note: "A rolling 90-day power-based trend proxy. It assumes the five-minute effort was maximal and is not a laboratory measurement or diagnosis.",
+  },
+  {
+    id: "11",
+    title: "Ride classification",
+    formula: "explicit intent + provider subtype + FTP-based IF bands",
+    note: "Training stimulus is stored separately from benchmark, workout, race, or group context. Ambiguous summary-only classifications stay conservative, carry confidence and evidence, and never overwrite manual corrections.",
+  },
+  {
+    id: "12",
+    title: "Comparable ride cohorts",
+    formula: "route + environment + context + distance tolerance + complete power/HR",
+    note: "Route changes are shown only inside matched cohorts. Distance must be within 8%; a different training stimulus remains descriptive and caps confidence at moderate. Race, group, and structured-workout contexts are excluded. Unobserved outdoor conditions also cap confidence at moderate.",
+  },
+  {
+    id: "13",
+    title: "Controlled Zone 2 benchmark",
+    formula: "50-70 min + IF 0.60-0.75 + VI <= 1.05 + stopped time <= 2% + cadence 80-95 rpm + paired streams",
+    note: "Each ride must pass the full protocol. Comparisons stay in one environment and a narrow IF cohort; a trend is withheld until at least three eligible rides exist.",
+  },
+  {
+    id: "14",
+    title: "Cadence distribution",
+    formula: "positive cadence samples grouped by band; cohort medians use one result per ride",
+    note: "Cadence is calculated for every ride with a detailed stream. Zero-rpm coasting is excluded; target and endurance bands overlap and are not expected to total 100%. Cross-ride summaries stay separated by environment and training type.",
+  },
+  {
+    id: "15",
+    title: "Data quality and provenance",
+    formula: "per-signal record counts + source metadata + metric basis",
+    note: "Each signal reports the records actually received, a summary-only value, or unavailable data. The app does not copy the timeline total across signals or invent sample coverage.",
+  },
+  {
+    id: "16",
+    title: "Coach Mode",
+    formula: "readiness + safety guardrails + workload + evidence quality + mature trends + personal baselines",
+    note: "Recommendations expose supporting and cautionary evidence, carry confidence, withhold training advice for substantial pain or illness, and label future days as conditional.",
+  },
+  {
+    id: "17",
+    title: "Heart-rate zones",
+    formula: "recorded heart-rate samples ÷ rider LTHR",
+    note: "Five non-overlapping LTHR bands are calculated only when the rider saves a tested or carefully observed threshold. Per-ride and weekly distributions are descriptive, not pass/fail scores.",
+  },
+  {
+    id: "18",
+    title: "Resting-HR trend",
+    formula: "today resting HR − median of up to 7 prior daily readings",
+    note: "At least three prior readings are required. A meaningfully elevated value lowers readiness conservatively; normal or lower values do not add bonus readiness.",
+  },
+  {
+    id: "19",
+    title: "LTHR candidate review",
+    formula: "best qualifying 20-minute threshold-like window from aligned power + heart-rate streams",
+    note: "Candidates require at least 95% sample coverage, 90-115% of ride-day FTP, limited coasting and power variation, and a stable heart-rate response. High confidence additionally requires a 30-minute activity explicitly recorded as a field test. Every estimate shows its evidence and limitations and never overwrites the rider profile without confirmation.",
+  },
 ];
 type MarkdownExportConfig = {
   ftpWatts: number;
@@ -88,19 +189,16 @@ type MarkdownExportConfig = {
 };
 
 const clean = (value: string) => value.replace(/\r?\n/g, " ").replace(/\s+/g, " ").trim() || "Not available";
-const finite = (value: number | null | undefined, digits = 0, zeroIsMissing = true) => (
+const finite = (value: number | null | undefined, digits = 0, zeroIsMissing = true) =>
   value === null || value === undefined || !Number.isFinite(value) || (zeroIsMissing && value === 0)
     ? "Not available"
-    : value.toFixed(digits)
-);
+    : value.toFixed(digits);
 const duration = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds <= 0) return "Not available";
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const remainingSeconds = Math.round(seconds % 60);
-  return hours > 0
-    ? `${hours}h ${minutes}m ${remainingSeconds}s`
-    : `${minutes}m ${remainingSeconds}s`;
+  return hours > 0 ? `${hours}h ${minutes}m ${remainingSeconds}s` : `${minutes}m ${remainingSeconds}s`;
 };
 
 export function buildCyclingMarkdown(
@@ -120,13 +218,15 @@ export function buildCyclingMarkdown(
   }));
   const routeComparison = buildComparableRouteCohorts(comparisonRides);
   const benchmarkCandidates = comparisonRides.filter((ride) => ride.context === "benchmark");
-  const benchmarkCohort = buildZone2BenchmarkCohort(benchmarkCandidates.map((ride) => ({
-    ...ride,
-    date: ride.date,
-    decouplingEligible: ride.decouplingEligible ?? false,
-    decouplingConfidence: ride.decouplingConfidence === "none" ? undefined : ride.decouplingConfidence,
-    stoppedPercent: ride.stoppedPercent ?? null,
-  })));
+  const benchmarkCohort = buildZone2BenchmarkCohort(
+    benchmarkCandidates.map((ride) => ({
+      ...ride,
+      date: ride.date,
+      decouplingEligible: ride.decouplingEligible ?? false,
+      decouplingConfidence: ride.decouplingConfidence === "none" ? undefined : ride.decouplingConfidence,
+      stoppedPercent: ride.stoppedPercent ?? null,
+    })),
+  );
   const lines = [
     "# Cycling Analytics Export",
     "",
@@ -138,7 +238,7 @@ export function buildCyclingMarkdown(
     `- FTP: ${Math.round(config.ftpWatts)} W`,
     `- Body weight: ${bodyWeightPounds.toFixed(0)} lb (${config.bodyWeightKg.toFixed(1)} kg)`,
     `- FTP power-to-weight: ${(config.ftpWatts / config.bodyWeightKg).toFixed(2)} W/kg`,
-    `- Zone 2 reference: ${Math.round(config.ftpWatts * 2 / 3)} W`,
+    `- Zone 2 reference: ${Math.round((config.ftpWatts * 2) / 3)} W`,
     `- LTHR: ${config.lthrBpm === null || config.lthrBpm === undefined ? "Not configured" : `${config.lthrBpm} bpm`}`,
     "- Preferred cadence band: 85–90 rpm",
     "- Zwift route-time assumption: the day-specific suggested %FTP range, combined with rider weight, distance, and climbing",
@@ -166,70 +266,99 @@ export function buildCyclingMarkdown(
     `- Eligible controlled Zone 2 benchmarks: ${benchmarkCohort.rides.length}`,
     `- Benchmark trend ready: ${benchmarkCohort.trendReady ? "Yes" : "No"}`,
     `- Benchmark confidence: ${benchmarkCohort.confidence}`,
-    ...routeComparison.cohorts.map((cohort) => `- Route cohort: ${clean(cohort.rides[0].route)} | ${cohort.rides.length} rides | ${cohort.confidence} confidence | ${cohort.reasons.join(" ")}`),
+    ...routeComparison.cohorts.map(
+      (cohort) =>
+        `- Route cohort: ${clean(cohort.rides[0].route)} | ${cohort.rides.length} rides | ${cohort.confidence} confidence | ${cohort.reasons.join(" ")}`,
+    ),
     "",
     "## Ride log",
-    ...(config.coachReport ? [
-      "## Coach Mode snapshot",
-      "",
-      `- Algorithm: ${config.coachReport.algorithmVersion}`,
-      `- State: ${config.coachReport.state}`,
-      `- Confidence: ${config.coachReport.confidence}`,
-      `- Recommendation: ${config.coachReport.primary}`,
-      `- Detail: ${config.coachReport.detail}`,
-      `- Avoid: ${config.coachReport.avoid}`,
-      `- Next quality session: ${config.coachReport.nextQualitySession}`,
-      `- Check-in recorded: ${config.coachReport.evidenceSummary.checkInRecorded ? "Yes" : "No"}`,
-      `- Recent detailed-evidence rides: ${config.coachReport.evidenceSummary.highQualityRides}`,
-      `- Today's completed training: ${config.coachReport.evidenceSummary.todayRides} rides · ${config.coachReport.evidenceSummary.todayMinutes} minutes · ${config.coachReport.evidenceSummary.todayTrainingLoad} load · max IF ${config.coachReport.evidenceSummary.todayMaxIntensityFactor.toFixed(2)}`,
-      `- Seven-day load: ${config.coachReport.evidenceSummary.acuteLoad}`,
-      `- 28-day weekly baseline: ${config.coachReport.evidenceSummary.chronicWeeklyLoad}`,
-      `- Workload comparison: ${config.coachReport.evidenceSummary.acuteChronicRatio === null ? "Not available" : `${config.coachReport.evidenceSummary.acuteChronicRatio.toFixed(2)}x`}`,
-      `- Ride contribution: ${config.coachReport.rideReflection.contribution}`,
-      `- Ride reflection: ${config.coachReport.rideReflection.headline}`,
-      `- Contribution detail: ${config.coachReport.rideReflection.detail}`,
-      `- Encouragement: ${config.coachReport.rideReflection.encouragement}`,
-      `- Friendly next step: ${config.coachReport.rideReflection.nextSuggestion}`,
-      `- Endurance trend: ${config.coachReport.trend.summary}`,
-      ...config.coachReport.positives.map((reason) => `- Supports: ${reason}`),
-      ...config.coachReport.cautions.map((reason) => `- Caution: ${reason}`),
-      ...config.coachReport.guardrails.map((reason) => `- Guardrail: ${reason}`),
-      "",
-    ] : []),
+    ...(config.coachReport
+      ? [
+          "## Coach Mode snapshot",
+          "",
+          `- Algorithm: ${config.coachReport.algorithmVersion}`,
+          `- State: ${config.coachReport.state}`,
+          `- Confidence: ${config.coachReport.confidence}`,
+          `- Recommendation: ${config.coachReport.primary}`,
+          `- Detail: ${config.coachReport.detail}`,
+          `- Avoid: ${config.coachReport.avoid}`,
+          `- Next quality session: ${config.coachReport.nextQualitySession}`,
+          `- Check-in recorded: ${config.coachReport.evidenceSummary.checkInRecorded ? "Yes" : "No"}`,
+          `- Recent detailed-evidence rides: ${config.coachReport.evidenceSummary.highQualityRides}`,
+          `- Today's completed training: ${config.coachReport.evidenceSummary.todayRides} rides · ${config.coachReport.evidenceSummary.todayMinutes} minutes · ${config.coachReport.evidenceSummary.todayTrainingLoad} load · max IF ${config.coachReport.evidenceSummary.todayMaxIntensityFactor.toFixed(2)}`,
+          `- Seven-day load: ${config.coachReport.evidenceSummary.acuteLoad}`,
+          `- 28-day weekly baseline: ${config.coachReport.evidenceSummary.chronicWeeklyLoad}`,
+          `- Workload comparison: ${config.coachReport.evidenceSummary.acuteChronicRatio === null ? "Not available" : `${config.coachReport.evidenceSummary.acuteChronicRatio.toFixed(2)}x`}`,
+          `- Ride contribution: ${config.coachReport.rideReflection.contribution}`,
+          `- Ride reflection: ${config.coachReport.rideReflection.headline}`,
+          `- Contribution detail: ${config.coachReport.rideReflection.detail}`,
+          `- Encouragement: ${config.coachReport.rideReflection.encouragement}`,
+          `- Friendly next step: ${config.coachReport.rideReflection.nextSuggestion}`,
+          `- Endurance trend: ${config.coachReport.trend.summary}`,
+          ...config.coachReport.positives.map((reason) => `- Supports: ${reason}`),
+          ...config.coachReport.cautions.map((reason) => `- Caution: ${reason}`),
+          ...config.coachReport.guardrails.map((reason) => `- Guardrail: ${reason}`),
+          "",
+        ]
+      : []),
     "",
   ];
 
   if (!sortedRides.length) lines.push("No rides are currently available.", "");
 
   sortedRides.forEach((ride) => {
-    const environment = ride.environment === "virtual" ? "Virtual / Indoor" : ride.environment === "indoor" || (ride.environment === undefined && ride.indoor) ? "Indoor" : "Outdoor";
-    const workoutSubtype = ride.workoutSubtype === "trainer_workout" ? "Trainer Workout" : ride.workoutSubtype === "race" ? "Race" : "None";
-    const rideContext = ride.context === "benchmark" ? "Controlled benchmark" : ride.context === "structured_workout" ? "Structured workout" : ride.context === "race" ? "Race" : ride.context === "group_ride" ? "Group ride" : "Ordinary ride";
-    const decoupling = ride.decouplingEligible && ride.decoupling !== null
-      ? `${finite(ride.decoupling, 1, false)}%`
-      : "Not suitable for interpretation";
+    const environment =
+      ride.environment === "virtual"
+        ? "Virtual / Indoor"
+        : ride.environment === "indoor" || (ride.environment === undefined && ride.indoor)
+          ? "Indoor"
+          : "Outdoor";
+    const workoutSubtype =
+      ride.workoutSubtype === "trainer_workout" ? "Trainer Workout" : ride.workoutSubtype === "race" ? "Race" : "None";
+    const rideContext =
+      ride.context === "benchmark"
+        ? "Controlled benchmark"
+        : ride.context === "structured_workout"
+          ? "Structured workout"
+          : ride.context === "race"
+            ? "Race"
+            : ride.context === "group_ride"
+              ? "Group ride"
+              : "Ordinary ride";
+    const decoupling =
+      ride.decouplingEligible && ride.decoupling !== null
+        ? `${finite(ride.decoupling, 1, false)}%`
+        : "Not suitable for interpretation";
     const decouplingConfidence = !ride.decouplingEligible
       ? "none"
-      : ride.decouplingConfidence ?? (ride.movingTimeSeconds >= 60 * 60 ? "high" : ride.movingTimeSeconds >= 45 * 60 ? "moderate" : "low");
-    const benchmarkEligibility = ride.context === "benchmark" ? evaluateZone2Benchmark({
-      id: ride.id,
-      date: ride.date,
-      trainingType: ride.type,
-      context: ride.context,
-      environment: ride.environment ?? (ride.indoor ? "indoor" : "outdoor"),
-      movingTimeSeconds: ride.movingTimeSeconds,
-      averagePower: ride.averagePower,
-      averageHeartRate: ride.averageHeartRate,
-      averageCadence: ride.averageCadence,
-      intensityFactor: ride.intensityFactor,
-      variabilityIndex: ride.variabilityIndex,
-      stoppedPercent: ride.stoppedPercent ?? null,
-      powerHeartRateRatio: ride.powerHeartRateRatio,
-      decouplingEligible: ride.decouplingEligible ?? false,
-      decouplingConfidence: decouplingConfidence === "none" ? undefined : decouplingConfidence,
-      classificationConfidence: ride.classificationConfidence,
-    }) : null;
-    const benchmarkStatus = benchmarkEligibility ? benchmarkEligibility.eligible ? `Eligible (${benchmarkEligibility.confidence} confidence)` : `Not eligible - ${benchmarkEligibility.failures.join(" ")}` : "Not designated";
+      : (ride.decouplingConfidence ??
+        (ride.movingTimeSeconds >= 60 * 60 ? "high" : ride.movingTimeSeconds >= 45 * 60 ? "moderate" : "low"));
+    const benchmarkEligibility =
+      ride.context === "benchmark"
+        ? evaluateZone2Benchmark({
+            id: ride.id,
+            date: ride.date,
+            trainingType: ride.type,
+            context: ride.context,
+            environment: ride.environment ?? (ride.indoor ? "indoor" : "outdoor"),
+            movingTimeSeconds: ride.movingTimeSeconds,
+            averagePower: ride.averagePower,
+            averageHeartRate: ride.averageHeartRate,
+            averageCadence: ride.averageCadence,
+            intensityFactor: ride.intensityFactor,
+            variabilityIndex: ride.variabilityIndex,
+            stoppedPercent: ride.stoppedPercent ?? null,
+            powerHeartRateRatio: ride.powerHeartRateRatio,
+            decouplingEligible: ride.decouplingEligible ?? false,
+            decouplingConfidence: decouplingConfidence === "none" ? undefined : decouplingConfidence,
+            classificationConfidence: ride.classificationConfidence,
+          })
+        : null;
+    const benchmarkStatus = benchmarkEligibility
+      ? benchmarkEligibility.eligible
+        ? `Eligible (${benchmarkEligibility.confidence} confidence)`
+        : `Not eligible - ${benchmarkEligibility.failures.join(" ")}`
+      : "Not designated";
     lines.push(
       `### ${clean(ride.date)} · ${clean(ride.name)}`,
       "",
@@ -293,7 +422,12 @@ export function buildCyclingMarkdown(
     );
   });
 
-  lines.push("---", "", "Generated by Cycling Analytics. Calculated guidance is informational and not a medical diagnosis.", "");
+  lines.push(
+    "---",
+    "",
+    "Generated by Cycling Analytics. Calculated guidance is informational and not a medical diagnosis.",
+    "",
+  );
   return lines.join("\n");
 }
 
@@ -303,12 +437,13 @@ export function cyclingMarkdownFilename(generatedAt = new Date()): string {
 
 export function cyclingRideMarkdownFilename(ride: Pick<MarkdownRide, "date" | "name">): string {
   const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(ride.date) ? ride.date : "ride";
-  const slug = ride.name
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60) || "activity";
+  const slug =
+    ride.name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "activity";
   return `cycling-analytics-${safeDate}-${slug}.md`;
 }

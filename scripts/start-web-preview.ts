@@ -100,11 +100,12 @@ async function isCyclingPreviewReady() {
 function openPreview() {
   if (process.env.CYCLING_PREVIEW_NO_OPEN === "1") return;
 
-  const opener = process.platform === "win32"
-    ? spawn("explorer.exe", [previewUrl], { detached: true, stdio: "ignore" })
-    : process.platform === "darwin"
-      ? spawn("open", [previewUrl], { detached: true, stdio: "ignore" })
-      : spawn("xdg-open", [previewUrl], { detached: true, stdio: "ignore" });
+  const opener =
+    process.platform === "win32"
+      ? spawn("explorer.exe", [previewUrl], { detached: true, stdio: "ignore" })
+      : process.platform === "darwin"
+        ? spawn("open", [previewUrl], { detached: true, stdio: "ignore" })
+        : spawn("xdg-open", [previewUrl], { detached: true, stdio: "ignore" });
   opener.unref();
 }
 
@@ -152,12 +153,11 @@ async function main() {
   console.log(`Persistent preview data: ${previewDataDirectory}`);
   console.log("Keep this window open while using the preview. Press Ctrl+C to stop it.");
 
-  const serviceCommand = process.platform === "win32"
-    ? (process.env.ComSpec || "cmd.exe")
-    : "npm";
-  const serviceArguments = process.platform === "win32"
-    ? ["/d", "/s", "/c", "npm.cmd run dev:preview:services"]
-    : ["run", "dev:preview:services"];
+  const serviceCommand = process.platform === "win32" ? process.env.ComSpec || "cmd.exe" : "npm";
+  const serviceArguments =
+    process.platform === "win32"
+      ? ["/d", "/s", "/c", "npm.cmd run dev:preview:services"]
+      : ["run", "dev:preview:services"];
   const serviceProcess = spawn(serviceCommand, serviceArguments, {
     cwd: projectRoot,
     env: {

@@ -77,14 +77,20 @@ test("marks power-free rides as ineligible for analytical recommendations", () =
   assert.ok(quality.limitations.some((reason) => reason.includes("Power evidence")));
 });
 test("counts records independently instead of copying the timeline length", () => {
-  assert.deepEqual(countStravaStreamRecords({
-    time: { data: [0, 1, 2] },
-    watts: { data: [120, 125] },
-  }), { time: 3, watts: 2 });
+  assert.deepEqual(
+    countStravaStreamRecords({
+      time: { data: [0, 1, 2] },
+      watts: { data: [120, 125] },
+    }),
+    { time: 3, watts: 2 },
+  );
 
-  assert.deepEqual(countActivitySampleRecords([
-    { time: 1, power: 120, heartRate: 130 },
-    { time: 2, power: null, heartRate: 132 },
-    { time: 3, power: 125, heartRate: null },
-  ]), { time: 3, heartrate: 2, watts: 2 });
+  assert.deepEqual(
+    countActivitySampleRecords([
+      { time: 1, power: 120, heartRate: 130 },
+      { time: 2, power: null, heartRate: 132 },
+      { time: 3, power: 125, heartRate: null },
+    ]),
+    { time: 3, heartrate: 2, watts: 2 },
+  );
 });

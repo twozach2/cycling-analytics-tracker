@@ -21,6 +21,12 @@ export function getDb() {
   return database;
 }
 
+// Raw sqlite handle for diagnostics and tests (e.g. query profiling to catch N+1 regressions).
+export function getSqlite(): Database.Database {
+  getDb();
+  return sqlite!;
+}
+
 export function closeDb() {
   sqlite?.close();
   sqlite = null;

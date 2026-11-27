@@ -42,7 +42,10 @@ test("persistent browser preview uses isolated data and ports", async () => {
   };
   const viteConfig = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
   const launcher = await readFile(new URL("../scripts/start-web-preview.ts", import.meta.url), "utf8");
-  const shortcutInstaller = await readFile(new URL("../scripts/install-web-preview-shortcut.ps1", import.meta.url), "utf8");
+  const shortcutInstaller = await readFile(
+    new URL("../scripts/install-web-preview-shortcut.ps1", import.meta.url),
+    "utf8",
+  );
 
   assert.equal(packageJson.scripts["preview:web"], "tsx scripts/start-web-preview.ts");
   assert.match(packageJson.scripts["dev:preview:services"], /--strictPort/);

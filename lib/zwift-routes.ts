@@ -61,7 +61,6 @@ export type ZwiftRouteEstimate = {
   maximumPowerWatts: number;
 };
 
-
 export const ROUTE_TIME_WINDOWS: Record<RouteCommitment, RouteTimeWindow> = {
   30: { minimumMinutes: 20, maximumMinutes: 40 },
   60: { minimumMinutes: 45, maximumMinutes: 75 },
@@ -78,6 +77,8 @@ const route = (
   profile: ZwiftRoute["profile"],
 ): ZwiftRoute => ({ id, name, world, distanceMiles, elevationFeet, badgeXp, profile });
 
+// Compact one-line-per-route data table; keep it under the file-size budget.
+// prettier-ignore
 const routes: Record<string, ZwiftRoute> = {
   "volcano-circuit": route("volcano-circuit", "Volcano Circuit", "Watopia", 3.3, 91, 80, "flat"),
   "volcano-flat": route("volcano-flat", "Volcano Flat", "Watopia", 7.8, 167, 240, "flat"),
@@ -210,7 +211,8 @@ const routeFocus: Record<WorkoutMode, string> = {
 
 function rideCue(mode: WorkoutMode, commitment: RouteCommitment) {
   if (mode === "rest") return "Today can be a rest day. Keep this route as something to look forward to.";
-  if (mode === "recovery") return "Ride as easily as feels good. Calm breathing and comfortable legs matter more than power.";
+  if (mode === "recovery")
+    return "Ride as easily as feels good. Calm breathing and comfortable legs matter more than power.";
   if (mode === "endurance") {
     const steadyMinutes = commitment === 30 ? 20 : 30;
     return `After an easy start, spend roughly ${steadyMinutes} minutes around Zone 2 when the terrain cooperates. Brief departures are normal.`;
@@ -226,10 +228,12 @@ const terrainCue: Record<ZwiftRoute["profile"], string> = {
 
 function optionalStretch(mode: WorkoutMode, profile: ZwiftRoute["profile"]) {
   if (mode === "rest") return "Optional: take a walk, stretch, or do nothing at all.";
-  if (mode === "recovery") return "If you finish feeling better than you started, add five relaxed minutes—or stop while it still feels good.";
-  if (mode === "endurance") return profile === "climb"
-    ? "If you feel smooth near the end, let one final climb drift into low tempo, then ease home."
-    : "If you feel smooth near the end, add 5–10 minutes of low tempo, then cool down.";
+  if (mode === "recovery")
+    return "If you finish feeling better than you started, add five relaxed minutes—or stop while it still feels good.";
+  if (mode === "endurance")
+    return profile === "climb"
+      ? "If you feel smooth near the end, let one final climb drift into low tempo, then ease home."
+      : "If you feel smooth near the end, add 5–10 minutes of low tempo, then cool down.";
   return "If you still feel smooth, add one more short tempo stretch. Skipping it is equally valid.";
 }
 
@@ -264,7 +268,7 @@ function speedForRoute(
 
   for (let iteration = 0; iteration < 60; iteration += 1) {
     const speed = (lowSpeed + highSpeed) / 2;
-    const requiredPower = (resistanceForce * speed) + (aerodynamicFactor * speed ** 3);
+    const requiredPower = resistanceForce * speed + aerodynamicFactor * speed ** 3;
     if (requiredPower > wheelPower) highSpeed = speed;
     else lowSpeed = speed;
   }
@@ -279,7 +283,8 @@ export function estimateZwiftRouteTime(
   mode: WorkoutMode = "endurance",
 ): ZwiftRouteEstimate {
   if (!Number.isFinite(ftpWatts) || ftpWatts <= 0) throw new Error("A saved FTP is required for route estimates.");
-  if (!Number.isFinite(bodyWeightKg) || bodyWeightKg <= 0) throw new Error("A saved body weight is required for route estimates.");
+  if (!Number.isFinite(bodyWeightKg) || bodyWeightKg <= 0)
+    throw new Error("A saved body weight is required for route estimates.");
   const effort = ROUTE_INTENSITY_BANDS[mode];
   const maximumPowerWatts = ftpWatts * effort.high;
   const minimumPowerWatts = ftpWatts * effort.low;
@@ -288,8 +293,8 @@ export function estimateZwiftRouteTime(
   const systemWeightKg = bodyWeightKg + 10;
   const slowSpeed = speedForRoute(minimumPowerWatts, systemWeightKg, distanceMeters, elevationMeters);
   const fastSpeed = speedForRoute(maximumPowerWatts, systemWeightKg, distanceMeters, elevationMeters);
-  const maximumMinutes = Math.ceil((distanceMeters / slowSpeed) / 60);
-  const minimumMinutes = Math.ceil((distanceMeters / fastSpeed) / 60);
+  const maximumMinutes = Math.ceil(distanceMeters / slowSpeed / 60);
+  const minimumMinutes = Math.ceil(distanceMeters / fastSpeed / 60);
 
   return {
     minimumMinutes,
@@ -300,7 +305,7 @@ export function estimateZwiftRouteTime(
   };
 }
 
-export function estimateZwiftRouteMinutes(
+function estimateZwiftRouteMinutes(
   routeValue: ZwiftRoute,
   ftpWatts: number,
   bodyWeightKg: number,
@@ -332,10 +337,12 @@ function rankRoute(
   const center = (window.minimumMinutes + window.maximumMinutes) / 2;
   const distancePenalty = Math.abs(estimate - center) / (window.maximumMinutes - window.minimumMinutes);
   const recentWorldPenalty = Math.min(3, recentWorldCounts.get(routeValue.world) ?? 0) * 0.24;
-  return seededUnit(`${shuffleIndex}:${commitment}:${routeValue.id}`)
-    + profilePenalty[mode][routeValue.profile]
-    + (distancePenalty * 0.12)
-    + recentWorldPenalty;
+  return (
+    seededUnit(`${shuffleIndex}:${commitment}:${routeValue.id}`) +
+    profilePenalty[mode][routeValue.profile] +
+    distancePenalty * 0.12 +
+    recentWorldPenalty
+  );
 }
 
 export function recommendZwiftRoutes(
@@ -347,8 +354,10 @@ export function recommendZwiftRoutes(
   recentRouteIds: readonly string[] = [],
   lthrBpm: number | null = null,
 ): ZwiftRouteSuggestion[] {
-  if (!Number.isFinite(ftpWatts) || ftpWatts <= 0) throw new Error("A saved FTP is required for route recommendations.");
-  if (!Number.isFinite(bodyWeightKg) || bodyWeightKg <= 0) throw new Error("A saved body weight is required for route recommendations.");
+  if (!Number.isFinite(ftpWatts) || ftpWatts <= 0)
+    throw new Error("A saved FTP is required for route recommendations.");
+  if (!Number.isFinite(bodyWeightKg) || bodyWeightKg <= 0)
+    throw new Error("A saved body weight is required for route recommendations.");
   const watts = ROUTE_INTENSITY_BANDS[mode];
   const recommendedCommitment: RouteCommitment = mode === "recovery" || mode === "rest" ? 30 : 60;
   const allowedWorlds = new Set(worldPool.filter(isZwiftWorld));
@@ -366,9 +375,9 @@ export function recommendZwiftRoutes(
     const window = ROUTE_TIME_WINDOWS[commitment];
     const inWindow = routeList.filter((routeValue) => {
       const estimate = estimateZwiftRouteMinutes(routeValue, ftpWatts, bodyWeightKg, mode);
-      return allowedWorlds.has(routeValue.world)
-        && estimate >= window.minimumMinutes
-        && estimate <= window.maximumMinutes;
+      return (
+        allowedWorlds.has(routeValue.world) && estimate >= window.minimumMinutes && estimate <= window.maximumMinutes
+      );
     });
     const routePools = [
       inWindow.filter((routeValue) => !recent.has(routeValue.id) && !selectedWorlds.has(routeValue.world)),
@@ -377,13 +386,15 @@ export function recommendZwiftRoutes(
       inWindow,
       routeList.filter((routeValue) => allowedWorlds.has(routeValue.world)),
     ];
-    const candidatePool = routePools.find((pool) => pool.some((routeValue) => !selectedRouteIds.has(routeValue.id))) ?? routeList;
+    const candidatePool =
+      routePools.find((pool) => pool.some((routeValue) => !selectedRouteIds.has(routeValue.id))) ?? routeList;
     const selectedRoute = [...candidatePool]
       .filter((routeValue) => !selectedRouteIds.has(routeValue.id))
-      .sort((a, b) => (
-        rankRoute(a, mode, commitment, shuffleIndex, recentWorldCounts, ftpWatts, bodyWeightKg)
-          - rankRoute(b, mode, commitment, shuffleIndex, recentWorldCounts, ftpWatts, bodyWeightKg)
-      ))[0];
+      .sort(
+        (a, b) =>
+          rankRoute(a, mode, commitment, shuffleIndex, recentWorldCounts, ftpWatts, bodyWeightKg) -
+          rankRoute(b, mode, commitment, shuffleIndex, recentWorldCounts, ftpWatts, bodyWeightKg),
+      )[0];
     const routeEstimate = estimateZwiftRouteTime(selectedRoute, ftpWatts, bodyWeightKg, mode);
     const estimatedMinutes = routeEstimate.midpointMinutes;
     selectedRouteIds.add(selectedRoute.id);
@@ -401,7 +412,8 @@ export function recommendZwiftRoutes(
       rideCue: rideCue(mode, commitment),
       terrainCue: terrainCue[selectedRoute.profile],
       optionalStretch: optionalStretch(mode, selectedRoute.profile),
-      encouragement: "This is an idea, not an assignment—change the effort, shorten the route, or simply enjoy the scenery.",
+      encouragement:
+        "This is an idea, not an assignment—change the effort, shorten the route, or simply enjoy the scenery.",
       heartRateCue: heartRateCueForMode(mode, lthrBpm) ?? watts.heartRateCue,
       reason: `${selectedRoute.world} brings a change of scenery. ${modeReason[mode][selectedRoute.profile]}`,
       timingCue: `Estimated ${routeEstimate.minimumMinutes}–${routeEstimate.maximumMinutes} min near ${routeEstimate.minimumPowerWatts}–${routeEstimate.maximumPowerWatts} W for today's ${routeFocus[mode].toLowerCase()} idea · matched to the ${window.minimumMinutes}–${window.maximumMinutes} min route window.`,

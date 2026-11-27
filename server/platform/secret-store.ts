@@ -84,12 +84,16 @@ export class FileSecretStore implements SecretStore {
 
   async set(name: string, value: string) {
     validateName(name);
-    await this.mutate((secrets) => { secrets[name] = value; });
+    await this.mutate((secrets) => {
+      secrets[name] = value;
+    });
   }
 
   async delete(name: string) {
     validateName(name);
-    await this.mutate((secrets) => { delete secrets[name]; });
+    await this.mutate((secrets) => {
+      delete secrets[name];
+    });
   }
 }
 

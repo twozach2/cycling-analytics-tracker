@@ -1,11 +1,11 @@
 import { normalizeStreamRecordCounts, type StreamRecordCounts } from "./stream-counts";
 
-export const DATA_QUALITY_VERSION = "data-quality-v2";
+const DATA_QUALITY_VERSION = "data-quality-v2";
 
 export type EvidenceLevel = "high" | "moderate" | "low";
-export type SignalStatus = "recorded_stream" | "recorded_summary" | "derived" | "unavailable";
+type SignalStatus = "recorded_stream" | "recorded_summary" | "derived" | "unavailable";
 
-export type DataSignal = {
+type DataSignal = {
   id: "time" | "power" | "heart_rate" | "cadence" | "distance" | "elevation";
   label: string;
   status: SignalStatus;
@@ -72,13 +72,36 @@ const signalLabels: Record<DataSignal["id"], string> = {
 };
 
 function parseAvailableStreams(value: RideDataQualityInput["availableStreams"]) {
-  if (Array.isArray(value)) return [...new Set(value.map(String).map((entry) => entry.trim().toLowerCase()).filter(Boolean))];
+  if (Array.isArray(value))
+    return [
+      ...new Set(
+        value
+          .map(String)
+          .map((entry) => entry.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
   if (typeof value !== "string") return [];
   try {
     const parsed = JSON.parse(value) as unknown;
-    if (Array.isArray(parsed)) return [...new Set(parsed.map(String).map((entry) => entry.trim().toLowerCase()).filter(Boolean))];
+    if (Array.isArray(parsed))
+      return [
+        ...new Set(
+          parsed
+            .map(String)
+            .map((entry) => entry.trim().toLowerCase())
+            .filter(Boolean),
+        ),
+      ];
   } catch {
-    return [...new Set(value.split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean))];
+    return [
+      ...new Set(
+        value
+          .split(",")
+          .map((entry) => entry.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
   }
   return [];
 }
@@ -96,8 +119,10 @@ export function assessRideDataQuality(input: RideDataQualityInput): RideDataQual
   const availableStreams = parseAvailableStreams(input.availableStreams);
   const streamSampleCounts = normalizeStreamRecordCounts(input.streamSampleCounts);
   const hasSamples = Number.isFinite(input.sampleCount) && (input.sampleCount ?? 0) > 0;
-  const recordCount = (id: DataSignal["id"]) => Math.max(0, ...streamAliases[id].map((alias) => streamSampleCounts[alias] ?? 0)) || null;
-  const hasStream = (id: DataSignal["id"]) => recordCount(id) !== null || (hasSamples && streamAliases[id].some((alias) => availableStreams.includes(alias)));
+  const recordCount = (id: DataSignal["id"]) =>
+    Math.max(0, ...streamAliases[id].map((alias) => streamSampleCounts[alias] ?? 0)) || null;
+  const hasStream = (id: DataSignal["id"]) =>
+    recordCount(id) !== null || (hasSamples && streamAliases[id].some((alias) => availableStreams.includes(alias)));
   const summaryValues: Record<DataSignal["id"], boolean> = {
     time: Number.isFinite(input.movingTimeSeconds) && input.movingTimeSeconds > 0,
     power: Number.isFinite(input.averagePowerWatts) && (input.averagePowerWatts ?? 0) > 0,
@@ -108,9 +133,32 @@ export function assessRideDataQuality(input: RideDataQualityInput): RideDataQual
   };
 
   const signals = (Object.keys(signalLabels) as DataSignal["id"][]).map((id): DataSignal => {
-    if (hasStream(id)) return { id, label: signalLabels[id], status: "recorded_stream", recordCount: recordCount(id), detail: recordCount(id) === null ? "A recorded sample stream is stored, but its historical record count is unavailable." : `${recordCount(id)!.toLocaleString()} records were received for this signal.` };
-    if (summaryValues[id]) return { id, label: signalLabels[id], status: "recorded_summary", recordCount: null, detail: "Ride-level summary available; no sample series was received." };
-    return { id, label: signalLabels[id], status: "unavailable", recordCount: null, detail: "No usable records or ride-level value are stored." };
+    if (hasStream(id))
+      return {
+        id,
+        label: signalLabels[id],
+        status: "recorded_stream",
+        recordCount: recordCount(id),
+        detail:
+          recordCount(id) === null
+            ? "A recorded sample stream is stored, but its historical record count is unavailable."
+            : `${recordCount(id)!.toLocaleString()} records were received for this signal.`,
+      };
+    if (summaryValues[id])
+      return {
+        id,
+        label: signalLabels[id],
+        status: "recorded_summary",
+        recordCount: null,
+        detail: "Ride-level summary available; no sample series was received.",
+      };
+    return {
+      id,
+      label: signalLabels[id],
+      status: "unavailable",
+      recordCount: null,
+      detail: "No usable records or ride-level value are stored.",
+    };
   });
 
   const recordedStreamCount = signals.filter((signal) => signal.status === "recorded_stream").length;
@@ -118,39 +166,57 @@ export function assessRideDataQuality(input: RideDataQualityInput): RideDataQual
   const power = signals.find((signal) => signal.id === "power")!;
   const heartRate = signals.find((signal) => signal.id === "heart_rate")!;
   const time = signals.find((signal) => signal.id === "time")!;
-  const detailedCore = power.status === "recorded_stream" && heartRate.status === "recorded_stream" && time.status === "recorded_stream";
-  const summaryCore = power.status !== "unavailable" && heartRate.status !== "unavailable" && time.status !== "unavailable";
-  const partialCore = time.status !== "unavailable" && (power.status !== "unavailable" || heartRate.status !== "unavailable");
+  const detailedCore =
+    power.status === "recorded_stream" && heartRate.status === "recorded_stream" && time.status === "recorded_stream";
+  const summaryCore =
+    power.status !== "unavailable" && heartRate.status !== "unavailable" && time.status !== "unavailable";
+  const partialCore =
+    time.status !== "unavailable" && (power.status !== "unavailable" || heartRate.status !== "unavailable");
 
   let level: EvidenceLevel = detailedCore ? "high" : summaryCore || partialCore ? "moderate" : "low";
   if (input.storedDataQuality === "low") level = "low";
   if (level === "high" && (input.sampleCount ?? 0) < 60) level = "moderate";
 
   const limitations: string[] = [];
-  if (!hasSamples || !availableStreams.length) limitations.push("Detailed stream inventory is unavailable; sample-based claims are withheld.");
-  if (power.status !== "recorded_stream") limitations.push(power.status === "recorded_summary" ? "Power is summary-only, so power-duration and pacing claims require other detailed rides." : "Power evidence is unavailable.");
-  if (heartRate.status !== "recorded_stream") limitations.push(heartRate.status === "recorded_summary" ? "Heart rate is summary-only, so durability analysis is unavailable." : "Heart-rate evidence is unavailable.");
-  if (signals.find((signal) => signal.id === "cadence")!.status !== "recorded_stream") limitations.push("Cadence distribution is unavailable without a recorded cadence stream.");
+  if (!hasSamples || !availableStreams.length)
+    limitations.push("Detailed stream inventory is unavailable; sample-based claims are withheld.");
+  if (power.status !== "recorded_stream")
+    limitations.push(
+      power.status === "recorded_summary"
+        ? "Power is summary-only, so power-duration and pacing claims require other detailed rides."
+        : "Power evidence is unavailable.",
+    );
+  if (heartRate.status !== "recorded_stream")
+    limitations.push(
+      heartRate.status === "recorded_summary"
+        ? "Heart rate is summary-only, so durability analysis is unavailable."
+        : "Heart-rate evidence is unavailable.",
+    );
+  if (signals.find((signal) => signal.id === "cadence")!.status !== "recorded_stream")
+    limitations.push("Cadence distribution is unavailable without a recorded cadence stream.");
 
-  const normalizedPowerStatus: SignalStatus = input.normalizedPowerSource === "recorded"
-    ? "recorded_summary"
-    : input.normalizedPowerSource === "computed"
-      ? "derived"
-      : "unavailable";
-  const intensityStatus = power.status === "unavailable"
-    ? "unavailable" as const
-    : input.intensityIsEstimated
-      ? "estimated" as const
+  const normalizedPowerStatus: SignalStatus =
+    input.normalizedPowerSource === "recorded"
+      ? "recorded_summary"
       : input.normalizedPowerSource === "computed"
-        ? "computed_basis" as const
-        : "recorded_basis" as const;
-  const trainingLoadStatus = power.status === "unavailable"
-    ? "unavailable" as const
-    : input.trainingLoadIsEstimated
-      ? "estimated" as const
-      : input.normalizedPowerSource === "computed"
-        ? "computed_basis" as const
-        : "recorded_basis" as const;
+        ? "derived"
+        : "unavailable";
+  const intensityStatus =
+    power.status === "unavailable"
+      ? ("unavailable" as const)
+      : input.intensityIsEstimated
+        ? ("estimated" as const)
+        : input.normalizedPowerSource === "computed"
+          ? ("computed_basis" as const)
+          : ("recorded_basis" as const);
+  const trainingLoadStatus =
+    power.status === "unavailable"
+      ? ("unavailable" as const)
+      : input.trainingLoadIsEstimated
+        ? ("estimated" as const)
+        : input.normalizedPowerSource === "computed"
+          ? ("computed_basis" as const)
+          : ("recorded_basis" as const);
 
   return {
     version: DATA_QUALITY_VERSION,

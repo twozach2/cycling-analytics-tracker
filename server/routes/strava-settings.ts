@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "../../db";
+import { getDb } from "../platform/db";
 import { externalConnections } from "../../db/schema";
 import { currentRider } from "../../lib/current-rider";
 import { getSecretStore, STRAVA_SECRETS } from "../platform/secret-store";
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const payload = await request.json() as { clientId?: unknown; clientSecret?: unknown };
+  const payload = (await request.json()) as { clientId?: unknown; clientSecret?: unknown };
   const clientId = typeof payload.clientId === "string" ? payload.clientId.trim() : "";
   const clientSecret = typeof payload.clientSecret === "string" ? payload.clientSecret.trim() : "";
   if (!clientId || !clientSecret) {
@@ -45,9 +45,8 @@ export async function DELETE(request: Request) {
   const rider = await currentRider(request);
   const store = getSecretStore();
   await Promise.all(Object.values(STRAVA_SECRETS).map((name) => store.delete(name)));
-  await getDb().delete(externalConnections).where(and(
-    eq(externalConnections.riderId, rider.id),
-    eq(externalConnections.provider, "strava"),
-  ));
+  await getDb()
+    .delete(externalConnections)
+    .where(and(eq(externalConnections.riderId, rider.id), eq(externalConnections.provider, "strava")));
   return Response.json({ configured: false, disconnected: true });
 }

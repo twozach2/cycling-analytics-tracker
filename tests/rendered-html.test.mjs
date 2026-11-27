@@ -70,10 +70,16 @@ test("keeps the dashboard features while removing hosted runtime dependencies", 
   assert.match(styles, /html\[data-theme="night-city"\]/);
   assert.match(styles, /--lime: #f9f002/);
   assert.match(styles, /--font-geist-sans: "Geist Variable"/);
-  assert.match(styles, /select option, select optgroup \{ background-color: var\(--field\); color: var\(--ink\); \}/);
-  assert.match(styles, /select:disabled \{ color: var\(--muted\); -webkit-text-fill-color: var\(--muted\); opacity: 1; \}/);
-  assert.match(styles, /\.environment-tag, \.workout-tag .*color: var\(--tag-text\)/);
-  assert.match(styles, /\.environment-tag\.environment-virtual \{ background: var\(--tag-zone-bg\); \}/);
+  assert.match(
+    styles,
+    /select option,\s*\nselect optgroup \{\s*\n {2}background-color: var\(--field\);\s*\n {2}color: var\(--ink\);\s*\n\}/,
+  );
+  assert.match(
+    styles,
+    /select:disabled \{\s*\n {2}color: var\(--muted\);\s*\n {2}-webkit-text-fill-color: var\(--muted\);\s*\n {2}opacity: 1;\s*\n\}/,
+  );
+  assert.match(styles, /\.environment-tag,\s*\n\.workout-tag \{[\s\S]*?color: var\(--tag-text\);/);
+  assert.match(styles, /\.environment-tag\.environment-virtual \{\s*\n {2}background: var\(--tag-zone-bg\);\s*\n\}/);
   assert.match(styles, /\.coach-reflection-grid/);
   assert.match(styles, /\.route-intention/);
   assert.match(styles, /\.workload-equation/);

@@ -1,4 +1,4 @@
-export type CadenceEnvironment = "virtual" | "indoor" | "outdoor";
+type CadenceEnvironment = "virtual" | "indoor" | "outdoor";
 
 export type CadenceAnalyticsRide = {
   id: string;
@@ -19,7 +19,8 @@ export type CadenceCohortSummary = {
   medianCadenceStddev: number | null;
 };
 
-const finite = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value);
+const finite = (value: number | null | undefined): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 
 function median(values: readonly number[]) {
   if (!values.length) return null;
@@ -29,10 +30,12 @@ function median(values: readonly number[]) {
 }
 
 export function hasCadenceDistribution(ride: CadenceAnalyticsRide) {
-  return finite(ride.averageCadence)
-    && ride.averageCadence > 0
-    && finite(ride.cadenceAcceptablePercent)
-    && ride.cadenceAcceptablePercent >= 0;
+  return (
+    finite(ride.averageCadence) &&
+    ride.averageCadence > 0 &&
+    finite(ride.cadenceAcceptablePercent) &&
+    ride.cadenceAcceptablePercent >= 0
+  );
 }
 
 function summarize(key: string, label: string, rides: readonly CadenceAnalyticsRide[]): CadenceCohortSummary {
@@ -67,14 +70,14 @@ const environmentLabels: Record<CadenceEnvironment, string> = {
 };
 
 export function buildCadenceOverview<T extends CadenceAnalyticsRide>(rides: readonly T[], recentLimit = 10) {
-  const available = rides
-    .filter(hasCadenceDistribution)
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const available = rides.filter(hasCadenceDistribution).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const environmentGroups = groupBy(available, (ride) => ride.environment);
   const trainingTypeGroups = groupBy(available, (ride) => ride.trainingType);
   const environments = (["virtual", "indoor", "outdoor"] as const)
     .filter((environment) => environmentGroups.has(environment))
-    .map((environment) => summarize(`environment:${environment}`, environmentLabels[environment], environmentGroups.get(environment)!));
+    .map((environment) =>
+      summarize(`environment:${environment}`, environmentLabels[environment], environmentGroups.get(environment)!),
+    );
   const trainingTypes = [...trainingTypeGroups.entries()]
     .map(([trainingType, group]) => summarize(`training:${trainingType}`, trainingType, group))
     .sort((a, b) => b.rideCount - a.rideCount || a.label.localeCompare(b.label));

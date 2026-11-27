@@ -43,3 +43,20 @@ yarn-error.log*
 /outputs/
 /work/
 /.local-data/
+
+# local analysis reports (jscpd, coverage profiles, cpu/heap profiles)
+/reports/
+*.cpuprofile
+*.heapprofile
+
+# IDEs
+.idea/
+.vscode/
+
+# OS files
+Thumbs.db
+ehthumbs.db
+
+# electron-builder reads build resources from build/ at packaging time;
+# nothing in it is committed. Negate specific files if that ever changes.
+/build/

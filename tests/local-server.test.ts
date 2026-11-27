@@ -30,12 +30,12 @@ test("the local service persists a profile, imported file, and ride across resta
     });
     assert.equal(profile.status, 201);
 
-    const gpx = "<gpx version=\"1.1\"><trk><name>Local test</name></trk></gpx>";
+    const gpx = '<gpx version="1.1"><trk><name>Local test</name></trk></gpx>';
     const form = new FormData();
     form.set("file", new File([gpx], "local-test.gpx", { type: "application/gpx+xml" }));
     const imported = await fetch(`${origin}/api/import`, { method: "POST", body: form });
     assert.equal(imported.status, 201);
-    const importResult = await imported.json() as { sourceFile: { id: string } };
+    const importResult = (await imported.json()) as { sourceFile: { id: string } };
 
     const saved = await fetch(`${origin}/api/rides`, {
       method: "POST",
@@ -60,7 +60,7 @@ test("the local service persists a profile, imported file, and ride across resta
     assert.equal(saved.status, 201);
 
     const sha = createHash("sha256").update(gpx).digest("hex");
-    const savedRide = await saved.json() as { rideId: string };
+    const savedRide = (await saved.json()) as { rideId: string };
 
     const manualUpdate = await fetch(`${origin}/api/rides`, {
       method: "PATCH",
@@ -78,7 +78,7 @@ test("the local service persists a profile, imported file, and ride across resta
     assert.deepEqual(await reclassified.json(), { updated: 0, preserved: 1, total: 1 });
     await access(path.join(dataDirectory, "ride-files", "local-rider", `${sha}.gpx`));
 
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     closeDb();
 
     server = startServer(0);
@@ -87,7 +87,20 @@ test("the local service persists a profile, imported file, and ride across resta
     assert(address && typeof address === "object");
     origin = `http://127.0.0.1:${address.port}`;
     const rides = await fetch(`${origin}/api/rides`);
-    const rideLog = await rides.json() as { rides: Array<{ ride: { name: string; rideType: string; rideContext: string; rideTypeSource: string; rideContextSource: string; classificationConfidence: string; classificationVersion: string }; stream: { streamSampleCountsJson: string } | null }> };
+    const rideLog = (await rides.json()) as {
+      rides: Array<{
+        ride: {
+          name: string;
+          rideType: string;
+          rideContext: string;
+          rideTypeSource: string;
+          rideContextSource: string;
+          classificationConfidence: string;
+          classificationVersion: string;
+        };
+        stream: { streamSampleCountsJson: string } | null;
+      }>;
+    };
     assert.equal(rideLog.rides.length, 1);
     assert.equal(rideLog.rides[0]?.ride.name, "Local persistence test");
     assert.equal(rideLog.rides[0]?.ride.rideType, "Tempo");
@@ -96,7 +109,11 @@ test("the local service persists a profile, imported file, and ride across resta
     assert.equal(rideLog.rides[0]?.ride.rideContextSource, "manual");
     assert.equal(rideLog.rides[0]?.ride.classificationConfidence, "high");
     assert.equal(rideLog.rides[0]?.ride.classificationVersion, "manual-v1");
-    assert.deepEqual(JSON.parse(rideLog.rides[0]?.stream?.streamSampleCountsJson ?? "{}"), { time: 3600, watts: 3598, heartrate: 3550 });
+    assert.deepEqual(JSON.parse(rideLog.rides[0]?.stream?.streamSampleCountsJson ?? "{}"), {
+      time: 3600,
+      watts: 3598,
+      heartrate: 3550,
+    });
   } finally {
     if (server.listening) {
       await new Promise<void>((resolve) => server.close(() => resolve()));

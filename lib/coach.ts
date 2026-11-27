@@ -1,8 +1,7 @@
 import { dataQualityRank, type EvidenceLevel } from "./data-quality";
 import type { SubjectiveRecovery } from "./metrics";
 
-export const COACH_ALGORITHM_VERSION = "coach-v3";
-export const TREND_ALGORITHM_VERSION = "trend-v1";
+const COACH_ALGORITHM_VERSION = "coach-v3";
 
 export type CoachRide = {
   id: string;
@@ -21,8 +20,8 @@ export type CoachRide = {
   dataQualityLevel: EvidenceLevel;
 };
 
-export type TrendStatus = "insufficient" | "possible" | "likely" | "established";
-export type TrendDirection = "improving" | "stable" | "declining" | "unknown";
+type TrendStatus = "insufficient" | "possible" | "likely" | "established";
+type TrendDirection = "improving" | "stable" | "declining" | "unknown";
 
 export type CoachTrend = {
   id: "endurance_efficiency";
@@ -38,7 +37,7 @@ export type CoachTrend = {
   limitations: string[];
 };
 
-export type PersonalBaseline = {
+type PersonalBaseline = {
   trainingType: string;
   rideCount: number;
   recentRideCount: number;
@@ -49,11 +48,11 @@ export type PersonalBaseline = {
   medianEfficiency: number | null;
 };
 
-export type CoachMode = "rest" | "recovery" | "endurance" | "tempo";
-export type CoachConfidence = "low" | "moderate" | "high";
-export type RideContribution = "awaiting_ride" | "easy_movement" | "aerobic_endurance" | "quality_work";
+type CoachMode = "rest" | "recovery" | "endurance" | "tempo";
+type CoachConfidence = "low" | "moderate" | "high";
+type RideContribution = "awaiting_ride" | "easy_movement" | "aerobic_endurance" | "quality_work";
 
-export type CoachRideReflection = {
+type CoachRideReflection = {
   contribution: RideContribution;
   completedRideCount: number;
   completedMinutes: number;
@@ -64,8 +63,7 @@ export type CoachRideReflection = {
   nextSuggestion: string;
 };
 
-
-export type CoachDay = {
+type CoachDay = {
   dateIso: string;
   day: string;
   dateLabel: string;
@@ -121,7 +119,8 @@ export type BuildCoachReportInput = {
 
 const dayMs = 24 * 60 * 60 * 1000;
 const hardTypes = new Set(["Tempo", "Sweet Spot", "Threshold", "VO2", "Sprint", "FTP Test"]);
-const isObjectivelyHard = (ride: CoachRide) => hardTypes.has(ride.trainingType) || (ride.intensityFactor >= 0.8 && ride.movingTimeSeconds >= 30 * 60);
+const isObjectivelyHard = (ride: CoachRide) =>
+  hardTypes.has(ride.trainingType) || (ride.intensityFactor >= 0.8 && ride.movingTimeSeconds >= 30 * 60);
 const localDayKey = (value: string | Date) => {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const date = value instanceof Date ? value : new Date(value);
@@ -144,7 +143,7 @@ const boundedDate = (value: string | Date | undefined) => {
 const timestamp = (ride: CoachRide) => Date.parse(ride.date);
 const inWindow = (ride: CoachRide, now: number, days: number) => {
   const value = timestamp(ride);
-  return Number.isFinite(value) && value <= now && value >= now - (days * dayMs);
+  return Number.isFinite(value) && value <= now && value >= now - days * dayMs;
 };
 
 function hoursSince(date: string | undefined, now: number, fallback = 168) {
@@ -153,7 +152,7 @@ function hoursSince(date: string | undefined, now: number, fallback = 168) {
   return Number.isFinite(value) ? Math.max(0, (now - value) / 3_600_000) : fallback;
 }
 
-export function buildPersonalBaselines(rides: readonly CoachRide[], referenceDate?: string | Date): PersonalBaseline[] {
+function buildPersonalBaselines(rides: readonly CoachRide[], referenceDate?: string | Date): PersonalBaseline[] {
   const now = boundedDate(referenceDate).getTime();
   const groups = new Map<string, CoachRide[]>();
   for (const ride of rides) {
@@ -162,33 +161,41 @@ export function buildPersonalBaselines(rides: readonly CoachRide[], referenceDat
     current.push(ride);
     groups.set(ride.trainingType, current);
   }
-  return [...groups.entries()].map(([trainingType, group]) => ({
-    trainingType,
-    rideCount: group.length,
-    recentRideCount: group.filter((ride) => inWindow(ride, now, 30)).length,
-    medianDurationMinutes: Math.round(median(group.map((ride) => ride.movingTimeSeconds / 60)) ?? 0),
-    medianTrainingLoad: Math.round(median(group.map((ride) => ride.trainingLoad).filter((value) => value > 0)) ?? 0),
-    medianPowerWatts: median(group.map((ride) => ride.averagePower).filter((value) => value > 0)),
-    medianHeartRateBpm: median(group.map((ride) => ride.averageHeartRate).filter((value) => value > 0)),
-    medianEfficiency: median(group.map((ride) => ride.powerHeartRateRatio).filter((value) => value > 0)),
-  })).sort((a, b) => b.rideCount - a.rideCount || a.trainingType.localeCompare(b.trainingType));
+  return [...groups.entries()]
+    .map(([trainingType, group]) => ({
+      trainingType,
+      rideCount: group.length,
+      recentRideCount: group.filter((ride) => inWindow(ride, now, 30)).length,
+      medianDurationMinutes: Math.round(median(group.map((ride) => ride.movingTimeSeconds / 60)) ?? 0),
+      medianTrainingLoad: Math.round(median(group.map((ride) => ride.trainingLoad).filter((value) => value > 0)) ?? 0),
+      medianPowerWatts: median(group.map((ride) => ride.averagePower).filter((value) => value > 0)),
+      medianHeartRateBpm: median(group.map((ride) => ride.averageHeartRate).filter((value) => value > 0)),
+      medianEfficiency: median(group.map((ride) => ride.powerHeartRateRatio).filter((value) => value > 0)),
+    }))
+    .sort((a, b) => b.rideCount - a.rideCount || a.trainingType.localeCompare(b.trainingType));
 }
 
 export function detectEnduranceTrend(rides: readonly CoachRide[]): CoachTrend {
-  const candidates = rides.filter((ride) => (
-    ride.trainingType === "Zone 2"
-    && (ride.context === "ordinary" || ride.context === "benchmark")
-    && ride.powerHeartRateRatio > 0
-    && ride.intensityFactor >= 0.55
-    && ride.intensityFactor <= 0.8
-    && ride.classificationConfidence !== "low"
-    && ride.dataQualityLevel !== "low"
-  ));
+  const candidates = rides.filter(
+    (ride) =>
+      ride.trainingType === "Zone 2" &&
+      (ride.context === "ordinary" || ride.context === "benchmark") &&
+      ride.powerHeartRateRatio > 0 &&
+      ride.intensityFactor >= 0.55 &&
+      ride.intensityFactor <= 0.8 &&
+      ride.classificationConfidence !== "low" &&
+      ride.dataQualityLevel !== "low",
+  );
   const byEnvironment = new Map<CoachRide["environment"], CoachRide[]>();
-  candidates.forEach((ride) => byEnvironment.set(ride.environment, [...(byEnvironment.get(ride.environment) ?? []), ride]));
+  candidates.forEach((ride) =>
+    byEnvironment.set(ride.environment, [...(byEnvironment.get(ride.environment) ?? []), ride]),
+  );
   const cohort = [...byEnvironment.entries()]
-    .map(([environment, cohortRides]) => ({ environment, rides: cohortRides.sort((a, b) => timestamp(a) - timestamp(b)) }))
-    .sort((a, b) => b.rides.length - a.rides.length || (timestamp(b.rides.at(-1)!) - timestamp(a.rides.at(-1)!)))[0];
+    .map(([environment, cohortRides]) => ({
+      environment,
+      rides: cohortRides.sort((a, b) => timestamp(a) - timestamp(b)),
+    }))
+    .sort((a, b) => b.rides.length - a.rides.length || timestamp(b.rides.at(-1)!) - timestamp(a.rides.at(-1)!))[0];
 
   if (!cohort || cohort.rides.length < 2) {
     return {
@@ -202,7 +209,9 @@ export function detectEnduranceTrend(rides: readonly CoachRide[]): CoachTrend {
       environment: cohort?.environment ?? null,
       summary: "Trend withheld until at least two comparable Zone 2 rides exist.",
       evidence: [],
-      limitations: ["Requires matching environment, usable power and heart rate, and non-low classification and data quality."],
+      limitations: [
+        "Requires matching environment, usable power and heart rate, and non-low classification and data quality.",
+      ],
     };
   }
 
@@ -227,19 +236,23 @@ export function detectEnduranceTrend(rides: readonly CoachRide[]): CoachTrend {
   const sampleSize = Math.min(2, Math.floor(supportingRides / 2));
   const first = median(ordered.slice(0, sampleSize).map((ride) => ride.powerHeartRateRatio))!;
   const latest = median(ordered.slice(-sampleSize).map((ride) => ride.powerHeartRateRatio))!;
-  const changePercent = Math.round((((latest - first) / first) * 100) * 10) / 10;
+  const changePercent = Math.round(((latest - first) / first) * 100 * 10) / 10;
   const direction: TrendDirection = changePercent > 2 ? "improving" : changePercent < -2 ? "declining" : "stable";
   const spanDays = Math.max(0, (timestamp(ordered.at(-1)!) - timestamp(ordered[0])) / dayMs);
-  const status: TrendStatus = supportingRides >= 5 && spanDays >= 21 ? "established" : supportingRides >= 3 ? "likely" : "possible";
+  const status: TrendStatus =
+    supportingRides >= 5 && spanDays >= 21 ? "established" : supportingRides >= 3 ? "likely" : "possible";
   const qualityFloor = Math.min(...ordered.map((ride) => dataQualityRank(ride.dataQualityLevel)));
-  const confidence: CoachTrend["confidence"] = status === "established" && qualityFloor >= 3 && cohort.environment !== "outdoor"
-    ? "high"
-    : status === "likely" || status === "established"
-      ? "moderate"
-      : "low";
+  const confidence: CoachTrend["confidence"] =
+    status === "established" && qualityFloor >= 3 && cohort.environment !== "outdoor"
+      ? "high"
+      : status === "likely" || status === "established"
+        ? "moderate"
+        : "low";
   const limitations = [] as string[];
-  if (cohort.environment === "outdoor") limitations.push("Outdoor wind, traffic, surface, and drafting are not observed, so confidence is capped.");
-  if (status !== "established") limitations.push("An established trend requires at least five supporting rides spanning three weeks.");
+  if (cohort.environment === "outdoor")
+    limitations.push("Outdoor wind, traffic, surface, and drafting are not observed, so confidence is capped.");
+  if (status !== "established")
+    limitations.push("An established trend requires at least five supporting rides spanning three weeks.");
   if (qualityFloor < 3) limitations.push("At least one supporting ride has partial rather than detailed evidence.");
 
   return {
@@ -308,7 +321,8 @@ function decideCoachSession(input: CoachDecisionInput): CoachDecision {
   let state: CoachReport["state"] = "caution";
   let recommendationWithheld = false;
   let primary = formatSession("endurance", input.typicalEnduranceMinutes);
-  let detail = "Choose a route that sounds enjoyable, settle into a conversational rhythm, and let the terrain add natural variety.";
+  let detail =
+    "Choose a route that sounds enjoyable, settle into a conversational rhythm, and let the terrain add natural variety.";
   let avoid = "Feeling obligated to turn the suggestion into a test";
 
   if (input.painSeverity >= 5 || input.illnessSeverity >= 4) {
@@ -316,7 +330,10 @@ function decideCoachSession(input: CoachDecisionInput): CoachDecision {
     state = "withheld";
     recommendationWithheld = true;
     primary = "Training recommendation withheld";
-    detail = input.painSeverity >= 5 ? "A substantial pain concern needs reassessment before cycling load." : "Illness symptoms make training guidance inappropriate today.";
+    detail =
+      input.painSeverity >= 5
+        ? "A substantial pain concern needs reassessment before cycling load."
+        : "Illness symptoms make training guidance inappropriate today.";
     avoid = "Training through pain, fever, chest symptoms, or worsening illness";
   } else if (input.painSeverity >= 3 || input.illnessSeverity > 0 || input.legFreshness === "dead") {
     mode = "recovery";
@@ -343,23 +360,35 @@ function decideCoachSession(input: CoachDecisionInput): CoachDecision {
     primary = formatSession("recovery", input.typicalEnduranceMinutes);
     detail = "Choose an easy route and enjoy the movement; there is no need to hold an exact number.";
     avoid = "Forcing intensity when your body is asking for easy riding";
-  } else if (input.readinessScore < 70 || input.recentHardSessions >= 2 || input.hoursSinceLastHardRide < 36 || !input.checkInRecorded || input.recentEvidence === "low") {
+  } else if (
+    input.readinessScore < 70 ||
+    input.recentHardSessions >= 2 ||
+    input.hoursSinceLastHardRide < 36 ||
+    !input.checkInRecorded ||
+    input.recentEvidence === "low"
+  ) {
     mode = "endurance";
     primary = formatSession("endurance", input.typicalEnduranceMinutes);
-    detail = "Explore a route at a mostly conversational effort. Briefly riding harder on hills is fine—return to your easy rhythm when the terrain allows.";
+    detail =
+      "Explore a route at a mostly conversational effort. Briefly riding harder on hills is fine—return to your easy rhythm when the terrain allows.";
     avoid = "Treating every rise or group surge like a requirement";
   } else {
     mode = "tempo";
     state = "ready";
     primary = formatSession("tempo", Math.max(45, Math.round(input.typicalEnduranceMinutes * 0.9)));
-    detail = "Use longer flats or climbs for a few controlled tempo stretches, then ride easy whenever you want. Accumulating some tempo is enough.";
+    detail =
+      "Use longer flats or climbs for a few controlled tempo stretches, then ride easy whenever you want. Accumulating some tempo is enough.";
     avoid = "Turning a productive ride into a pass/fail test";
   }
 
   return { mode, state, recommendationWithheld, primary, detail, avoid };
 }
 
-function reflectOnCompletedRide(rides: readonly CoachRide[], trainingLoad: number, minutes: number): CoachRideReflection {
+function reflectOnCompletedRide(
+  rides: readonly CoachRide[],
+  trainingLoad: number,
+  minutes: number,
+): CoachRideReflection {
   const shared = { completedRideCount: rides.length, completedMinutes: minutes, completedLoad: trainingLoad };
   if (!rides.length) {
     return {
@@ -381,7 +410,11 @@ function reflectOnCompletedRide(rides: readonly CoachRide[], trainingLoad: numbe
       nextSuggestion: "An easier route next will give your legs room to absorb the work.",
     };
   }
-  if (rides.some((ride) => ride.trainingType === "Zone 2") || trainingLoad >= 30 || (minutes >= 30 && Math.max(...rides.map((ride) => ride.intensityFactor)) >= 0.55)) {
+  if (
+    rides.some((ride) => ride.trainingType === "Zone 2") ||
+    trainingLoad >= 30 ||
+    (minutes >= 30 && Math.max(...rides.map((ride) => ride.intensityFactor)) >= 0.55)
+  ) {
     return {
       ...shared,
       contribution: "aerobic_endurance",
@@ -404,7 +437,9 @@ function reflectOnCompletedRide(rides: readonly CoachRide[], trainingLoad: numbe
 export function buildCoachReport(input: BuildCoachReportInput): CoachReport {
   const reference = boundedDate(input.referenceDate);
   const now = reference.getTime();
-  const rides = [...input.rides].filter((ride) => Number.isFinite(timestamp(ride)) && timestamp(ride) <= now).sort((a, b) => timestamp(b) - timestamp(a));
+  const rides = [...input.rides]
+    .filter((ride) => Number.isFinite(timestamp(ride)) && timestamp(ride) <= now)
+    .sort((a, b) => timestamp(b) - timestamp(a));
   const recent = rides.filter((ride) => inWindow(ride, now, 28));
   const acute = rides.filter((ride) => inWindow(ride, now, 7));
   const hard = rides.filter(isObjectivelyHard);
@@ -418,14 +453,16 @@ export function buildCoachReport(input: BuildCoachReportInput): CoachReport {
   const chronicWeeklyLoad = Math.round(recent.reduce((sum, ride) => sum + Math.max(0, ride.trainingLoad), 0) / 4);
   const recentSpanDays = recent.length > 1 ? (timestamp(recent[0]) - timestamp(recent.at(-1)!)) / dayMs : 0;
   const chronicBaselineReady = recent.length >= 4 && recentSpanDays >= 14;
-  const acuteChronicRatio = chronicBaselineReady && chronicWeeklyLoad > 0 ? Math.round((acuteLoad / chronicWeeklyLoad) * 100) / 100 : null;
+  const acuteChronicRatio =
+    chronicBaselineReady && chronicWeeklyLoad > 0 ? Math.round((acuteLoad / chronicWeeklyLoad) * 100) / 100 : null;
   const hoursSinceLastHardRide = Math.round(hoursSince(hard[0]?.date, now));
   const highQualityRides = recent.filter((ride) => ride.dataQualityLevel === "high").length;
   const moderateQualityRides = recent.filter((ride) => ride.dataQualityLevel === "moderate").length;
   const lowQualityRides = recent.filter((ride) => ride.dataQualityLevel === "low").length;
-  const recentEvidence: EvidenceLevel = highQualityRides >= 2 ? "high" : highQualityRides + moderateQualityRides >= 2 ? "moderate" : "low";
-  const painSeverity = input.subjective.bodyCondition === "pain_concern" ? input.subjective.painSeverity ?? 1 : 0;
-  const illnessSeverity = input.subjective.bodyCondition === "illness" ? input.subjective.illnessSeverity ?? 1 : 0;
+  const recentEvidence: EvidenceLevel =
+    highQualityRides >= 2 ? "high" : highQualityRides + moderateQualityRides >= 2 ? "moderate" : "low";
+  const painSeverity = input.subjective.bodyCondition === "pain_concern" ? (input.subjective.painSeverity ?? 1) : 0;
+  const illnessSeverity = input.subjective.bodyCondition === "illness" ? (input.subjective.illnessSeverity ?? 1) : 0;
   const baselines = buildPersonalBaselines(rides, reference);
   const enduranceBaseline = baselines.find((baseline) => baseline.trainingType === "Zone 2");
   const typicalEnduranceMinutes = enduranceBaseline?.medianDurationMinutes || 50;
@@ -437,17 +474,29 @@ export function buildCoachReport(input: BuildCoachReportInput): CoachReport {
 
   if (input.readinessScore >= 70) positives.push(`Readiness is ${input.readinessScore}/100.`);
   else cautions.push(`Readiness is ${input.readinessScore}/100.`);
-  if (todayRides.length) positives.push(`${todayRides.length} completed ${todayRides.length === 1 ? "ride is" : "rides are"} included today: ${todayMinutes} minutes and ${todayTrainingLoad} load.`);
-  if (todayStrenuous || todayTrainingLoad >= 30) cautions.push(`Today's completed work reached IF ${todayMaxIntensityFactor.toFixed(2)} and closes the intensity window for this plan.`);
+  if (todayRides.length)
+    positives.push(
+      `${todayRides.length} completed ${todayRides.length === 1 ? "ride is" : "rides are"} included today: ${todayMinutes} minutes and ${todayTrainingLoad} load.`,
+    );
+  if (todayStrenuous || todayTrainingLoad >= 30)
+    cautions.push(
+      `Today's completed work reached IF ${todayMaxIntensityFactor.toFixed(2)} and closes the intensity window for this plan.`,
+    );
   if (hoursSinceLastHardRide >= 36) positives.push(`${hoursSinceLastHardRide} hours since the last hard session.`);
   else cautions.push(`Only ${hoursSinceLastHardRide} hours since the last hard session.`);
   if (acuteChronicRatio === null) cautions.push("The 28-day weekly load baseline is not stable yet.");
-  else if (acuteChronicRatio <= 1.3) positives.push(`Seven-day load is ${acuteChronicRatio.toFixed(2)}× the 28-day weekly baseline.`);
+  else if (acuteChronicRatio <= 1.3)
+    positives.push(`Seven-day load is ${acuteChronicRatio.toFixed(2)}× the 28-day weekly baseline.`);
   else cautions.push(`Seven-day load is elevated at ${acuteChronicRatio.toFixed(2)}× the 28-day weekly baseline.`);
-  if (recentHard.length >= 2) cautions.push(`${recentHard.length} hard sessions already occurred in the last seven days.`);
-  else positives.push(`${recentHard.length} hard ${recentHard.length === 1 ? "session" : "sessions"} in the last seven days.`);
+  if (recentHard.length >= 2)
+    cautions.push(`${recentHard.length} hard sessions already occurred in the last seven days.`);
+  else
+    positives.push(
+      `${recentHard.length} hard ${recentHard.length === 1 ? "session" : "sessions"} in the last seven days.`,
+    );
   if (!input.checkInRecorded) cautions.push("Today's recovery check-in has not been saved.");
-  if (recentEvidence === "high") positives.push(`${highQualityRides} recent rides contain detailed power and heart-rate evidence.`);
+  if (recentEvidence === "high")
+    positives.push(`${highQualityRides} recent rides contain detailed power and heart-rate evidence.`);
   else cautions.push("Recent training evidence is partial; hard-session advice is capped.");
   if (painSeverity > 0) guardrails.push(`Pain or injury concern reported at ${painSeverity}/10.`);
   if (illnessSeverity > 0) guardrails.push(`Illness symptoms reported at ${illnessSeverity}/10.`);
@@ -470,7 +519,12 @@ export function buildCoachReport(input: BuildCoachReportInput): CoachReport {
     typicalEnduranceMinutes,
   });
 
-  let confidence: CoachConfidence = recentEvidence === "high" && input.checkInRecorded && recent.length >= 5 ? "high" : recentEvidence !== "low" && input.checkInRecorded ? "moderate" : "low";
+  let confidence: CoachConfidence =
+    recentEvidence === "high" && input.checkInRecorded && recent.length >= 5
+      ? "high"
+      : recentEvidence !== "low" && input.checkInRecorded
+        ? "moderate"
+        : "low";
   if (recommendationWithheld) confidence = "high";
   if (mode === "tempo" && trend.confidence === "low") confidence = confidence === "high" ? "moderate" : confidence;
   const nextQualitySession = recommendationWithheld
@@ -481,48 +535,63 @@ export function buildCoachReport(input: BuildCoachReportInput): CoachReport {
         ? "After at least one easy or rest day, if readiness remains at least 70."
         : "Reassess tomorrow; require readiness at least 70, 36 hours since hard work, and no safety flag.";
 
-  const weekModes: CoachMode[] = mode === "tempo"
-    ? [mode, "recovery", "endurance", "rest", "tempo", "endurance", "rest"]
-    : mode === "rest"
-      ? [mode, "recovery", "endurance", "rest", "endurance", "endurance", "rest"]
-      : mode === "recovery"
-        ? [mode, "endurance", "rest", "endurance", "tempo", "endurance", "rest"]
-        : [mode, "rest", "tempo", "recovery", "endurance", "endurance", "rest"];
+  const weekModes: CoachMode[] =
+    mode === "tempo"
+      ? [mode, "recovery", "endurance", "rest", "tempo", "endurance", "rest"]
+      : mode === "rest"
+        ? [mode, "recovery", "endurance", "rest", "endurance", "endurance", "rest"]
+        : mode === "recovery"
+          ? [mode, "endurance", "rest", "endurance", "tempo", "endurance", "rest"]
+          : [mode, "rest", "tempo", "recovery", "endurance", "endurance", "rest"];
   if (recommendationWithheld || illnessSeverity > 0 || painSeverity >= 3) weekModes.fill("rest", 1);
   else if (recentHard.length >= 2 || !input.checkInRecorded || recentEvidence === "low") {
     for (let index = 1; index < weekModes.length; index += 1) {
       if (weekModes[index] === "tempo") weekModes[index] = "endurance";
     }
   }
-  if (!recommendationWithheld && painSeverity < 3 && illnessSeverity === 0 && todayRides.length && (rideReflection.contribution === "quality_work" || todayTrainingLoad >= 30)) {
+  if (
+    !recommendationWithheld &&
+    painSeverity < 3 &&
+    illnessSeverity === 0 &&
+    todayRides.length &&
+    (rideReflection.contribution === "quality_work" || todayTrainingLoad >= 30)
+  ) {
     weekModes[1] = "recovery";
   }
 
   const weeklyPlan = weekModes.map((dayMode, index): CoachDay => {
     const date = new Date(reference);
     date.setDate(reference.getDate() + index);
-    const duration = dayMode === "endurance" ? typicalEnduranceMinutes : dayMode === "tempo" ? Math.max(45, Math.round(typicalEnduranceMinutes * 0.9)) : typicalEnduranceMinutes;
-    const postRidePurpose = index === 1 && todayRides.length
-      ? rideReflection.contribution === "quality_work"
-        ? "Let today's quality work settle in; an easy route is available if movement sounds good."
-        : rideReflection.contribution === "aerobic_endurance"
-          ? "Build from today's aerobic work with rest or another comfortable ride—choose what feels inviting."
-          : "If today's easy movement left you refreshed, choose any comfortable route that sounds fun."
-      : null;
+    const duration =
+      dayMode === "endurance"
+        ? typicalEnduranceMinutes
+        : dayMode === "tempo"
+          ? Math.max(45, Math.round(typicalEnduranceMinutes * 0.9))
+          : typicalEnduranceMinutes;
+    const postRidePurpose =
+      index === 1 && todayRides.length
+        ? rideReflection.contribution === "quality_work"
+          ? "Let today's quality work settle in; an easy route is available if movement sounds good."
+          : rideReflection.contribution === "aerobic_endurance"
+            ? "Build from today's aerobic work with rest or another comfortable ride—choose what feels inviting."
+            : "If today's easy movement left you refreshed, choose any comfortable route that sounds fun."
+        : null;
     return {
       ...calendarDay(date),
       session: index === 0 ? primary : formatSession(dayMode, duration),
-      purpose: index === 0
-        ? detail
-        : postRidePurpose ?? (recommendationWithheld
-          ? "Placeholder only; reassess symptoms before training."
-          : dayMode === "rest"
-            ? "Absorb recent training and update the check-in."
-            : dayMode === "recovery"
-              ? "Low-cost movement between training days."
-              : dayMode === "tempo"
-                ? "Quality work only if that morning's guardrails still pass."
-                : "Build aerobic volume near your personal duration baseline."),
+      purpose:
+        index === 0
+          ? detail
+          : (postRidePurpose ??
+            (recommendationWithheld
+              ? "Placeholder only; reassess symptoms before training."
+              : dayMode === "rest"
+                ? "Absorb recent training and update the check-in."
+                : dayMode === "recovery"
+                  ? "Low-cost movement between training days."
+                  : dayMode === "tempo"
+                    ? "Quality work only if that morning's guardrails still pass."
+                    : "Build aerobic volume near your personal duration baseline.")),
       confidence: index === 0 ? confidence : "low",
       adaptive: index > 0,
     };

@@ -1,0 +1,429 @@
+openapi: 3.0.3
+info:
+  title: Cycling Analytics local service
+  version: 0.1.0
+  description: |
+    HTTP API served by the local-first Hono service bound to 127.0.0.1:8722.
+    The browser UI and the Electron desktop shell both talk to this API.
+    Coverage of this specification against the registered routes in server/app.ts
+    is enforced by `npm run check:api-docs`.
+servers:
+  - url: http://127.0.0.1:8722
+    description: Local device service (loopback only)
+tags:
+  - name: system
+    description: Health, metrics, and diagnostics
+  - name: rides
+    description: Ride log and import
+  - name: coaching
+    description: Training insights and recovery
+  - name: integrations
+    description: Strava OAuth, settings, and sync
+paths:
+  /api/health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  mode: { type: string, example: local }
+  /api/metrics:
+    get:
+      tags: [system]
+      operationId: getMetrics
+      summary: Prometheus metrics exposition
+      description: Request counters, latency accumulators, server errors, feature usage, circuit-breaker gauges.
+      responses:
+        "200":
+          description: Metrics in Prometheus text format
+          content:
+            text/plain:
+              schema: { type: string }
+  /api/debug/errors:
+    get:
+      tags: [system]
+      operationId: getDebugErrors
+      summary: Captured server errors and request breadcrumbs
+      responses:
+        "200":
+          description: Recent errors with request context
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  errors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        at: { type: string, format: date-time }
+                        requestId: { type: string, nullable: true }
+                        route: { type: string, nullable: true }
+                        name: { type: string }
+                        message: { type: string }
+                        stack: { type: string, nullable: true }
+                  breadcrumbs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        at: { type: string, format: date-time }
+                        requestId: { type: string }
+                        method: { type: string }
+                        route: { type: string }
+                        status: { type: integer }
+                        durationMs: { type: number }
+  /api/alerts:
+    get:
+      tags: [system]
+      operationId: getAlerts
+      summary: Active custom alerts
+      description: Also triggers an alert-rule evaluation. Escalation (webhook/GitHub issue) is configured via CYCLING_ALERT_* variables.
+      responses:
+        "200":
+          description: Currently firing alerts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        description: { type: string }
+                        activatedAt: { type: string, format: date-time }
+                        occurrences: { type: integer }
+  /api/rides:
+    get:
+      tags: [rides]
+      operationId: listRides
+      summary: List saved rides with metrics and stream provenance
+      responses:
+        "200":
+          description: Ride log, newest first (max 250)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rides:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+    post:
+      tags: [rides]
+      operationId: saveRide
+      summary: Save a ride (or refresh an existing import by sourceFileId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, startedAt]
+              properties:
+                sourceFileId: { type: string }
+                source: { type: string, enum: [fit, tcx, gpx, manual] }
+                name: { type: string }
+                startedAt: { type: string, format: date-time }
+                movingTimeS: { type: integer, nullable: true }
+                elapsedTimeS: { type: integer, nullable: true }
+                averagePowerWatts: { type: number, nullable: true }
+                normalizedPowerWatts: { type: number, nullable: true }
+                averageHeartRateBpm: { type: number, nullable: true }
+                ftpAtRideWatts: { type: integer, nullable: true }
+                rideType: { type: string }
+                rideContext: { type: string, enum: [ordinary, benchmark, structured_workout, race, group_ride] }
+                environment: { type: string, enum: [virtual, indoor, outdoor] }
+                additionalProperties: true
+      responses:
+        "201":
+          description: Ride saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rideId: { type: string }
+                  metrics: { type: object, additionalProperties: true }
+                  recovery: { type: object, additionalProperties: true, nullable: true }
+                  duplicate: { type: boolean }
+        "200":
+          description: Existing ride refreshed from its source file
+        "400": { description: Invalid payload }
+    patch:
+      tags: [rides]
+      operationId: patchRides
+      summary: Reclassify rides (automatic batch or a single manual change)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    action: { type: string, enum: [reclassify_automatic] }
+                - type: object
+                  properties:
+                    rideId: { type: string }
+                    rideType: { type: string }
+                    rideContext: { type: string }
+      responses:
+        "200":
+          description: Update result
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/import:
+    post:
+      tags: [rides]
+      operationId: importActivityFile
+      summary: Store and parse a FIT, TCX, or GPX activity file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: File stored and parsed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sourceFile:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      filename: { type: string }
+                      sha256: { type: string }
+                  duplicate: { type: boolean }
+        "400": { description: Missing, oversized, or unsupported file }
+  /api/phase3:
+    get:
+      tags: [coaching]
+      operationId: getTrainingInsights
+      summary: Athlete profile, FTP/LTHR history, predictions, power records, integrations
+      responses:
+        "200":
+          description: Training insights snapshot
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      tags: [coaching]
+      operationId: recordTrainingUpdate
+      summary: Record profile, FTP, weight, LTHR, goal, or confirm an LTHR candidate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    action: { type: string, enum: [record_profile] }
+                    ftpWatts: { type: integer }
+                    weightPounds: { type: number }
+                    lthrBpm: { type: integer, nullable: true }
+                - type: object
+                  properties:
+                    action: { type: string, enum: [record_ftp] }
+                    ftpWatts: { type: integer }
+                - type: object
+                  properties:
+                    action: { type: string, enum: [record_weight] }
+                    weightPounds: { type: number }
+                - type: object
+                  properties:
+                    action: { type: string, enum: [record_lthr] }
+                    lthrBpm: { type: integer, nullable: true }
+                - type: object
+                  properties:
+                    action: { type: string, enum: [confirm_lthr_candidate] }
+                    rideId: { type: string }
+                - type: object
+                  properties:
+                    action: { type: string, enum: [set_goal] }
+                    targetFtpWatts: { type: integer }
+      responses:
+        "201": { description: Recorded }
+        "200": { description: Unchanged }
+        "400": { description: Invalid value or unsupported action }
+  /api/recovery:
+    get:
+      tags: [coaching]
+      operationId: getRecovery
+      summary: Latest recovery check-in and resting heart-rate baseline
+      responses:
+        "200":
+          description: Recovery state
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+    post:
+      tags: [coaching]
+      operationId: saveRecoveryCheckIn
+      summary: Save a daily recovery check-in
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sleepQuality: { type: integer, minimum: 1, maximum: 5 }
+                legFreshness: { type: string, enum: [fresh, normal, heavy, dead] }
+                motivation: { type: integer, minimum: 1, maximum: 5 }
+                bodyCondition: { type: string }
+                painLocation: { type: string, nullable: true }
+                painSeverity: { type: integer, nullable: true }
+                illnessSeverity: { type: integer, nullable: true }
+                restingHeartRate: { type: integer, nullable: true }
+      responses:
+        "201":
+          description: Check-in saved
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/zwift/worlds:
+    get:
+      tags: [coaching]
+      operationId: getZwiftWorlds
+      summary: Today's Zwift guest worlds (live calendar or deterministic fallback)
+      responses:
+        "200":
+          description: Rotation snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date: { type: string, example: "2026-11-26" }
+                  availableWorlds: { type: array, items: { type: string } }
+                  status: { type: string, enum: [live, fallback] }
+                  source: { type: string }
+                  sourceUrl: { type: string, format: uri }
+  /api/integrations/strava/start:
+    get:
+      tags: [integrations]
+      operationId: startStravaOAuth
+      summary: Begin the Strava OAuth authorization-code flow
+      responses:
+        "302": { description: Redirect to Strava authorization (or an error redirect) }
+  /api/integrations/strava/callback:
+    get:
+      tags: [integrations]
+      operationId: stravaOAuthCallback
+      summary: OAuth redirect target; exchanges the code for tokens
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: scope, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302": { description: Redirect back to the app with a connection status }
+  /api/integrations/strava/sync:
+    post:
+      tags: [integrations]
+      operationId: syncStrava
+      summary: Import or refresh rides from Strava
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: { type: string, enum: [new, six_months] }
+                automatic: { type: boolean }
+      responses:
+        "200":
+          description: Sync summary (or throttled for automatic syncs)
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "409": { description: Strava not connected or profile incomplete }
+  /api/integrations/strava/disconnect:
+    post:
+      tags: [integrations]
+      operationId: disconnectStrava
+      summary: Revoke and delete the stored Strava connection and credentials
+      responses:
+        "200":
+          description: Disconnected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  disconnected: { type: boolean }
+  /api/settings/strava:
+    get:
+      tags: [integrations]
+      operationId: getStravaSettings
+      summary: Whether Strava API credentials are configured (never returns the secret)
+      responses:
+        "200":
+          description: Configuration status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  configured: { type: boolean }
+                  clientId: { type: string, nullable: true }
+                  storage: { type: string }
+    put:
+      tags: [integrations]
+      operationId: saveStravaSettings
+      summary: Store Strava API application credentials in the secret store
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientId, clientSecret]
+              properties:
+                clientId: { type: string }
+                clientSecret: { type: string }
+      responses:
+        "200": { description: Saved }
+        "400": { description: Missing or oversized credentials }
+    delete:
+      tags: [integrations]
+      operationId: deleteStravaSettings
+      summary: Delete stored Strava credentials and connection
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /oauth/strava/complete:
+    get:
+      tags: [integrations]
+      operationId: stravaOAuthComplete
+      summary: Post-OAuth landing page inside the Electron shell
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        "200": { description: HTML result page }
